@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { COMMON_FONT_NAMES } from "@/lib/settings";
 import SectionCard from "./SectionCard";
 import type { SectionProps } from "./index";
+import Select from "@/components/classical/Select";
 
 export default function FontSection({ settings, update }: SectionProps) {
   const [customDraft, setCustomDraft] = useState(settings.customFontName);
@@ -40,7 +41,7 @@ export default function FontSection({ settings, update }: SectionProps) {
             <span>FONT · 字体族（{allFonts.length} 个可用）</span>
             {enumerating && <span className="text-[10px] text-paper-500">枚举中…</span>}
           </div>
-          <select
+          <Select
             className="input-xuan w-full"
             value={settings.fontFamily === "custom" ? "__custom__" : (settings.fontFamily || "")}
             onChange={(e) => {
@@ -56,7 +57,7 @@ export default function FontSection({ settings, update }: SectionProps) {
               </option>
             ))}
             <option value="__custom__">— 自定义… —</option>
-          </select>
+          </Select>
         </div>
 
         {settings.fontFamily === "custom" ? (

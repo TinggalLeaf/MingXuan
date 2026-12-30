@@ -1,4 +1,5 @@
 import { SHICHEN_OPTIONS } from "@/components/birth/BirthForm";
+import Select from "@/components/classical/Select";
 
 export interface ParticipantInput {
   id: string;
@@ -58,7 +59,7 @@ export default function ParticipantFields({
         </label>
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-0.5 block">性别</span>
-          <select
+          <Select
             className="input-xuan w-full text-sm"
             value={participant.gender}
             onChange={(e) =>
@@ -67,14 +68,14 @@ export default function ParticipantFields({
           >
             <option value="男">男</option>
             <option value="女">女</option>
-          </select>
+          </Select>
         </label>
       </div>
 
       <div className="mt-2 grid grid-cols-4 gap-2">
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-0.5 block">年</span>
-          <select
+          <Select
             className="input-xuan w-full text-sm"
             value={participant.year}
             onChange={(e) => onChange({ ...participant, year: e.target.value })}
@@ -85,11 +86,11 @@ export default function ParticipantFields({
                 {y}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-0.5 block">月</span>
-          <select
+          <Select
             className="input-xuan w-full text-sm"
             value={participant.month}
             onChange={(e) => onChange({ ...participant, month: e.target.value })}
@@ -100,11 +101,11 @@ export default function ParticipantFields({
                 {m}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-0.5 block">日</span>
-          <select
+          <Select
             className="input-xuan w-full text-sm"
             value={participant.day}
             onChange={(e) => onChange({ ...participant, day: e.target.value })}
@@ -115,11 +116,11 @@ export default function ParticipantFields({
                 {d}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-0.5 block">历法</span>
-          <select
+          <Select
             className="input-xuan w-full text-sm"
             value={participant.dateType}
             onChange={(e) =>
@@ -128,14 +129,14 @@ export default function ParticipantFields({
           >
             <option value="solar">公历</option>
             <option value="lunar">农历</option>
-          </select>
+          </Select>
         </label>
       </div>
 
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-0.5 block">出生时辰</span>
-          <select
+          <Select
             className="input-xuan w-full text-sm"
             value={participant.timeIndex}
             onChange={(e) => onChange({ ...participant, timeIndex: e.target.value })}
@@ -146,7 +147,7 @@ export default function ParticipantFields({
                 {s.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {participant.dateType === "lunar" ? (
           <label className="flex items-end gap-2 pb-1 text-xs text-paper-300">

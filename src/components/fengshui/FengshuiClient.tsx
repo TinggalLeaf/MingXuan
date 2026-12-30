@@ -11,6 +11,7 @@ import XuanKongGrid from "@/components/fengshui/XuanKongGrid";
 import AdviceCard from "@/components/fengshui/AdviceCard";
 import OrientationPicker from "@/components/fengshui/OrientationPicker";
 import AiInterpret from "@/components/ai/AiInterpret";
+import Select from "@/components/classical/Select";
 
 /** 从 BirthProfile 抽出 (year, month, day)；有真太阳时则需 hour */
 function extractBirthDate(p: BirthProfile): {
@@ -134,7 +135,7 @@ export default function FengshuiClient() {
             />
             <label className="block">
               <span className="font-song text-xs tracking-wider mb-1 block">元运年份 · 建造 / 起运之年</span>
-              <select
+              <Select
                 className="input-xuan w-full"
                 value={houseYear}
                 onChange={(e) => setHouseYear(Number(e.target.value))}
@@ -144,7 +145,7 @@ export default function FengshuiClient() {
                     {y} 年
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
 
             {error && (

@@ -13,6 +13,7 @@ import Section, { NumberedList } from "@/components/oracle/Section";
 import AiInterpret from "@/components/ai/AiInterpret";
 import TermTip from "@/components/common/TermTip";
 import { TAROT_EXPLAIN, explainOf } from "@/lib/explain-divination";
+import Select from "@/components/classical/Select";
 
 const SPREAD_KEYS = Object.keys(tarotSpreads) as TarotSpreadType[];
 
@@ -100,7 +101,7 @@ function TarotClient() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex-1">
             <span className="font-song text-xs tracking-wider mb-1 block">牌阵</span>
-            <select
+            <Select
               className="input-xuan w-full"
               value={spread}
               onChange={(e) => setSpread(e.target.value as TarotSpreadType)}
@@ -110,7 +111,7 @@ function TarotClient() {
                   {tarotSpreads[k].name}（{tarotSpreads[k].cardCount} 张）
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="flex-1">
             <span className="font-song text-xs tracking-wider mb-1 block">问题（选填）</span>

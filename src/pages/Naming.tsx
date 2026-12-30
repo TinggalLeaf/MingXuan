@@ -21,6 +21,7 @@ import {
   type WugeResult,
 } from "@/lib/naming";
 import { openPrintWindow } from "@/lib/pdf";
+import Select from "@/components/classical/Select";
 
 const SOURCE_OPTIONS: Array<{ id: SourceId | "all"; label: string; desc: string }> = [
   { id: "all", label: "全部", desc: "古诗文 + 常见姓名" },
@@ -246,20 +247,20 @@ export default function Naming() {
               </label>
               <label className="block">
                 <span className="font-song text-xs tracking-wider mb-1 block">性别倾向</span>
-                <select className="input-xuan w-full" value={gender} onChange={(e) => setGender(e.target.value as "" | "男" | "女")}>
+                <Select className="input-xuan w-full" value={gender} onChange={(e) => setGender(e.target.value as "" | "男" | "女")}>
                   <option value="">不限</option>
                   <option value="男">男</option>
                   <option value="女">女</option>
-                </select>
+                </Select>
               </label>
               <label className="block">
                 <span className="font-song text-xs tracking-wider mb-1 block">候选之数</span>
-                <select className="input-xuan w-full" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
+                <Select className="input-xuan w-full" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
                   <option value={20}>20 条</option>
                   <option value={60}>60 条</option>
                   <option value={100}>100 条</option>
                   <option value={200}>200 条</option>
-                </select>
+                </Select>
               </label>
             </div>
 

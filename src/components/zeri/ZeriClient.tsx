@@ -15,6 +15,7 @@ import { ClassicalPageHeader, toCnNum } from "@/components/classical/Ornament";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
 import AiInterpret from "@/components/ai/AiInterpret";
+import Select from "@/components/classical/Select";
 
 type Tab = "selection" | "today";
 
@@ -212,7 +213,7 @@ export default function ZeriClient() {
 
               <label className="block">
                 <span className="font-song text-xs tracking-wider mb-1 block">事项类型</span>
-                <select
+                <Select
                   className="input-xuan w-full"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value as AlmanacTopic)}
@@ -222,7 +223,7 @@ export default function ZeriClient() {
                       {t.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
 
               <div className="grid grid-cols-2 gap-3">

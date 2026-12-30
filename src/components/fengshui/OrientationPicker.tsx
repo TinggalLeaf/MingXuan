@@ -1,5 +1,6 @@
 
 import { direction } from "mingyu-core";
+import Select from "@/components/classical/Select";
 
 const MOUNTAINS: string[] = direction.TWENTY_FOUR_MOUNTAINS;
 const DEGREES: Record<string, number> = direction.BAGUA_DEGREE;
@@ -25,7 +26,7 @@ export default function OrientationPicker({
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className="block">
         <span className="font-song text-xs tracking-wider mb-1 block">坐山 · 房屋背向之方</span>
-        <select
+        <Select
           className="input-xuan w-full"
           value={sitMountain}
           onChange={(e) => onSitChange(e.target.value)}
@@ -36,11 +37,11 @@ export default function OrientationPicker({
               {m}山 · {DEGREES[m] ?? 0}°
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="block">
         <span className="font-song text-xs tracking-wider mb-1 block">朝向 · 大门向方</span>
-        <select
+        <Select
           className="input-xuan w-full"
           value={facingMountain}
           onChange={(e) => onFacingChange(e.target.value)}
@@ -51,7 +52,7 @@ export default function OrientationPicker({
               {m}向 · {DEGREES[m] ?? 0}°
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </div>
   );

@@ -9,6 +9,7 @@ import Section, { KeyValueGrid, NumberedList } from "@/components/oracle/Section
 import AiInterpret from "@/components/ai/AiInterpret";
 import TermTip from "@/components/common/TermTip";
 import { TAIYI_EXPLAIN, explainOf } from "@/lib/explain-divination";
+import Select from "@/components/classical/Select";
 
 const SCOPE_OPTIONS: ReadonlyArray<{ value: "year" | "month" | "day" | "hour"; label: string }> = [
   { value: "year", label: "年家" },
@@ -63,7 +64,7 @@ function TaiyiClient() {
         extra={
           <div className="flex items-center gap-2 text-sm text-paper-300">
             <span className="shrink-0">级别</span>
-            <select
+            <Select
               className="input-xuan w-28 text-center"
               value={scope}
               onChange={(e) => setScope(e.target.value as "year" | "month" | "day" | "hour")}
@@ -71,7 +72,7 @@ function TaiyiClient() {
               {SCOPE_OPTIONS.map((s) => (
                 <option key={s.value} value={s.value}>{s.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
         }
       />

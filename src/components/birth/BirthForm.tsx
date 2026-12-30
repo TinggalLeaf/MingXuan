@@ -10,6 +10,7 @@ import {
 } from "@/lib/profiles";
 import { searchLocation, type LocationResult } from "@/lib/location";
 import { Search, Loader2 } from "lucide-react";
+import Select from "@/components/classical/Select";
 
 export const SHICHEN_OPTIONS = [
   { value: 0, label: "早子时 00:00–01:00" },
@@ -248,32 +249,32 @@ export default function BirthForm({
         </label>
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-1 block">性别 · 乾坤</span>
-          <select
+          <Select
             className="input-xuan w-full"
             value={gender}
             onChange={(e) => setGender(e.target.value as "male" | "female")}
           >
             <option value="male">乾造（男）</option>
             <option value="female">坤造（女）</option>
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-1 block">历法</span>
-          <select
+          <Select
             className="input-xuan w-full"
             value={calendarType}
             onChange={(e) => setCalendarType(e.target.value as "solar" | "lunar")}
           >
             <option value="solar">公历</option>
             <option value="lunar">农历</option>
-          </select>
+          </Select>
         </label>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-1 block">生年</span>
-          <select
+          <Select
             className="input-xuan w-full"
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
@@ -281,11 +282,11 @@ export default function BirthForm({
             {years.map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-1 block">生月</span>
-          <select
+          <Select
             className="input-xuan w-full"
             value={month}
             onChange={(e) => setMonth(Number(e.target.value))}
@@ -293,11 +294,11 @@ export default function BirthForm({
             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
               <option key={m} value={m}>{m}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-1 block">生日</span>
-          <select
+          <Select
             className="input-xuan w-full"
             value={day}
             onChange={(e) => setDay(Number(e.target.value))}
@@ -305,7 +306,7 @@ export default function BirthForm({
             {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
               <option key={d} value={d}>{d}</option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 
@@ -324,19 +325,19 @@ export default function BirthForm({
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="font-song text-xs tracking-wider mb-1 block">记时方式</span>
-          <select
+          <Select
             className="input-xuan w-full"
             value={timeMode}
             onChange={(e) => setTimeMode(e.target.value as "shichen" | "precise")}
           >
             <option value="shichen">传统时辰</option>
             <option value="precise">精确时分</option>
-          </select>
+          </Select>
         </label>
         {timeMode === "shichen" ? (
           <label className="block">
             <span className="font-song text-xs tracking-wider mb-1 block">出生时辰</span>
-            <select
+            <Select
               className="input-xuan w-full"
               value={timeIndex}
               onChange={(e) => setTimeIndex(Number(e.target.value))}
@@ -344,7 +345,7 @@ export default function BirthForm({
               {SHICHEN_OPTIONS.map((s) => (
                 <option key={s.value} value={s.value}>{s.label}</option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : (
           <div className="grid grid-cols-2 gap-2">
@@ -398,7 +399,7 @@ export default function BirthForm({
                   placeholder="输入城市/区县名，如 北京、浦东、徐汇"
                 />
                 {locOpen && (locQuery || locResults.length > 0) && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border border-gold-500/25 bg-ink-950 shadow-xl">
+                  <div className="xuan-dropdown-panel absolute left-0 right-0 top-full z-30 mt-1.5 max-h-72 p-1.5">
                     {locLoading && (
                       <div className="flex items-center gap-2 px-3 py-2 text-xs text-paper-400">
                         <Loader2 className="h-3 w-3 animate-spin" />搜索中…
@@ -409,12 +410,12 @@ export default function BirthForm({
                         key={i}
                         type="button"
                         onClick={() => applyLocation(r)}
-                        className="flex w-full items-start justify-between gap-3 border-b border-ink-700/60 px-3 py-2 text-left text-xs hover:bg-ink-800/80 last:border-b-0"
+                        className="xuan-dropdown-item flex w-full items-start justify-between gap-3 rounded-[2px] px-3 py-2 text-left text-xs"
                       >
                         <span className="min-w-0 flex-1 truncate text-paper-100">{r.name}</span>
                         <span className="shrink-0 tabular-nums text-paper-400">
                           {r.longitude.toFixed(4)}, {r.latitude.toFixed(4)}
-                          <span className="ml-1 text-[10px] text-gold-400">{r.source}</span>
+                          <span className="ml-1.5 text-[10px] text-gold-400">{{ amap: "高德", baidu: "百度", local: "本地" }[r.source] ?? r.source}</span>
                         </span>
                       </button>
                     ))}
@@ -475,7 +476,7 @@ export default function BirthForm({
       {showSave && (
         <div className="anim-fade-up flex items-center gap-2 rounded-lg border border-gold-500/20 bg-ink-900/50 p-3">
           <span className="font-song text-xs tracking-wider text-paper-400">关系</span>
-          <select
+          <Select
             className="input-xuan !py-1.5 text-sm"
             value={saveRelation}
             onChange={(e) => setSaveRelation(e.target.value as SavedProfile["relation"])}
@@ -483,7 +484,7 @@ export default function BirthForm({
             {(["本人", "家人", "伴侣", "朋友", "其他"] as const).map((r) => (
               <option key={r} value={r}>{r}</option>
             ))}
-          </select>
+          </Select>
           <button type="button" className="btn-gold !px-4 !py-1.5 text-sm" onClick={handleSave}>
             确认保存
           </button>
