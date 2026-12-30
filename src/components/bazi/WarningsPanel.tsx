@@ -44,8 +44,8 @@ export default function WarningsPanel({ chart }: WarningsPanelProps) {
 
   return (
     <section className="panel-console p-4 sm:p-6">
-      <h2 className="console-title mb-4 text-base">
-        <span className="seq">05</span>神煞 · 空亡 · 排盘提示
+      <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-4 text-base">
+        <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其五</span>神煞 · 空亡 · 排盘提示
       </h2>
 
       {!hasAnything && (
@@ -54,8 +54,8 @@ export default function WarningsPanel({ chart }: WarningsPanelProps) {
 
       {allShenSha.length > 0 && (
         <div className="mb-4">
-          <div className="console-label mb-2">
-            神煞汇总（<span className="console-value">{allShenSha.length}</span> 项）
+          <div className="font-song text-xs tracking-wider mb-2">
+            神煞汇总（<span className="font-song">{allShenSha.length}</span> 项）
           </div>
           <div className="flex flex-wrap gap-1.5">
             {allShenSha.map(([name, kind], sIdx) => (
@@ -73,14 +73,14 @@ export default function WarningsPanel({ chart }: WarningsPanelProps) {
 
       {kongWangPillars.length > 0 && (
         <div className="mb-4 rounded-lg border border-cinnabar-500/20 bg-cinnabar-500/5 p-3">
-          <div className="console-label mb-2 text-cinnabar-400">空亡（地支虚位）</div>
+          <div className="font-song text-xs tracking-wider mb-2 text-cinnabar-400">空亡（地支虚位）</div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {kongWangPillars.map((p, pIdx) => (
               <div key={p.pos} className="anim-fade-up rounded border border-cinnabar-500/20 bg-ink-900/40 p-2" style={{ animationDelay: `${pIdx * 90}ms` }}>
-                <div className="console-label">
+                <div className="font-song text-xs tracking-wider">
                   {p.pos === "year" ? "年柱空亡" : p.pos === "month" ? "月柱空亡" : p.pos === "day" ? "日柱空亡" : "时柱空亡"}
                 </div>
-                <div className="mt-0.5 font-bold console-value text-cinnabar-400">{p.zh.join(" ")}</div>
+                <div className="mt-0.5 font-bold font-song text-cinnabar-400">{p.zh.join(" ")}</div>
               </div>
             ))}
           </div>
@@ -89,7 +89,7 @@ export default function WarningsPanel({ chart }: WarningsPanelProps) {
 
       {warnings.length > 0 && (
         <div className="rounded-lg border border-paper-500/30 bg-ink-900/40 p-3">
-          <div className="console-label mb-2">排盘提示</div>
+          <div className="font-song text-xs tracking-wider mb-2">排盘提示</div>
           <ul className="space-y-1 text-[11px] leading-relaxed text-paper-200">
             {warnings.map((w, i) => (
               <li key={i} className="flex gap-2">

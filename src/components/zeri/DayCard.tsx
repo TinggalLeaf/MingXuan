@@ -1,4 +1,5 @@
 import type { AlmanacDayCandidate } from "mingyu-core";
+import { YiJiScroll } from "@/components/classical/Ornament";
 
 export type DayStatus = "可用候选" | "条件候选" | "慎用候选";
 
@@ -33,7 +34,7 @@ export default function DayCard({ day, status, showHours = true }: DayCardProps)
   const style = STATUS_STYLE[status];
 
   return (
-    <div className={`panel-console ${style.wrap} rounded-xl border p-4 sm:p-5`}>
+    <div className={`card-xuan ${style.wrap} rounded-sm p-4 outline outline-1 outline-offset-[-5px] outline-gold-500/15 sm:p-5`}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h4 className="text-lg font-bold text-paper-50">
@@ -45,86 +46,73 @@ export default function DayCard({ day, status, showHours = true }: DayCardProps)
           </p>
         </div>
         <span
-          className={`console-value inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${style.chip}`}
+          className={`font-song inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-bold ${style.chip}`}
         >
           {style.label}
         </span>
       </header>
 
       <p className="mt-2 text-xs text-paper-300">
-        <span className="console-label mr-1">建除</span>
+        <span className="font-song text-xs tracking-wider mr-1">建除</span>
         <span className="text-gold-300">{day.dayOfficer}</span>
-        <span className="console-label ml-2 mr-1">十二神</span>
+        <span className="font-song text-xs tracking-wider ml-2 mr-1">十二神</span>
         <span className="text-gold-300">{day.twelveStar}</span>
-        <span className="console-label ml-2 mr-1">二十八宿</span>
+        <span className="font-song text-xs tracking-wider ml-2 mr-1">二十八宿</span>
         <span className="text-gold-300">{day.twentyEightStar}</span>
-        <span className="console-label ml-2 mr-1">九星</span>
+        <span className="font-song text-xs tracking-wider ml-2 mr-1">九星</span>
         <span className="text-gold-300">{day.nineStar}</span>
       </p>
       <p className="mt-1 text-xs text-paper-400">
-        <span className="console-label mr-1">冲煞</span>
+        <span className="font-song text-xs tracking-wider mr-1">冲煞</span>
         <span className="text-cinnabar-400">{day.clash}</span>
       </p>
 
-      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="rounded-md border border-jade-400/20 bg-ink-900/60 p-2">
-          <h5 className="console-label text-jade-400">宜 · RECOMMEND</h5>
-          <p className="mt-1 text-xs leading-relaxed text-paper-200">
-            {day.recommends.length > 0 ? day.recommends.join(" · ") : "—"}
-          </p>
-        </div>
-        <div className="rounded-md border border-cinnabar-500/20 bg-ink-900/60 p-2">
-          <h5 className="console-label text-cinnabar-400">忌 · AVOID</h5>
-          <p className="mt-1 text-xs leading-relaxed text-paper-200">
-            {day.avoids.length > 0 ? day.avoids.join(" · ") : "—"}
-          </p>
-        </div>
-      </div>
+      <YiJiScroll className="mt-3" yi={day.recommends} ji={day.avoids} />
 
       {day.gods.length > 0 && (
         <p className="mt-2 text-[11px] text-paper-400">
-          <span className="console-label mr-1">神煞</span>
+          <span className="font-song text-xs tracking-wider mr-1">神煞</span>
           {day.gods.join(" · ")}
         </p>
       )}
 
       {day.pengZu && (
         <p className="mt-1 text-[11px] text-paper-500">
-          <span className="console-label mr-1">彭祖百忌</span>
+          <span className="font-song text-xs tracking-wider mr-1">彭祖百忌</span>
           {day.pengZu}
         </p>
       )}
 
       {day.participantNotes.length > 0 && (
         <p className="mt-1 text-[11px] text-paper-400">
-          <span className="console-label mr-1">参与人</span>
+          <span className="font-song text-xs tracking-wider mr-1">参与人</span>
           {day.participantNotes.join(" · ")}
         </p>
       )}
 
       {day.cautions.length > 0 && (
         <p className="mt-1 text-[11px] text-cinnabar-400">
-          <span className="console-label mr-1 text-cinnabar-400">慎用提示</span>
+          <span className="font-song text-xs tracking-wider mr-1 text-cinnabar-400">慎用提示</span>
           {day.cautions.join(" · ")}
         </p>
       )}
 
       {showHours && day.hours && day.hours.length > 0 && (
         <details className="mt-3 group">
-          <summary className="console-label cursor-pointer text-gold-300 hover:text-gold-400">
+          <summary className="font-song text-xs tracking-wider cursor-pointer text-gold-300 hover:text-gold-400">
             ▸ 可用时辰（{day.hours.length}）
           </summary>
           <ul className="mt-2 space-y-1.5">
             {day.hours.map((h, idx) => (
               <li
                 key={`${h.name}-${idx}`}
-                className="rounded-md border border-ink-600 bg-ink-900/60 px-2 py-1.5 text-[11px]"
+                className="rounded-sm border border-ink-600 bg-ink-900/60 px-2 py-1.5 text-[11px]"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-1">
                   <span className="font-bold text-paper-100">
                     {h.name} · {h.range} · {h.ganzhi}
                   </span>
-                  <span className="console-label text-paper-400">十二神 · {h.twelveStar}</span>
+                  <span className="font-song text-xs tracking-wider text-paper-400">十二神 · {h.twelveStar}</span>
                 </div>
                 {h.highlights.length > 0 && (
                   <p className="mt-0.5 text-jade-400">{h.highlights.join(" · ")}</p>
@@ -134,7 +122,7 @@ export default function DayCard({ day, status, showHours = true }: DayCardProps)
                 )}
                 {h.participantNotes.length > 0 && (
                   <p className="mt-0.5 text-paper-400">
-                    <span className="console-label mr-1">参与人</span>
+                    <span className="font-song text-xs tracking-wider mr-1">参与人</span>
                     {h.participantNotes.join(" · ")}
                   </p>
                 )}

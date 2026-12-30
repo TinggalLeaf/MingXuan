@@ -17,9 +17,9 @@ export default function QizhengPalaces({ palaces, stars, mingGong }: QizhengPala
 
   return (
     <div className="panel-console p-4 sm:p-5">
-      <h3 className="console-title mb-3 text-base">
-        <span className="seq">03</span>十二宫位
-        <span className="ml-2 console-value text-xs">命宫 = 第 {mingGong} 宫</span>
+      <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-base">
+        <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>十二宫位
+        <span className="ml-2 font-song text-xs">命宫 = 第 {mingGong} 宫</span>
       </h3>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {palaces.map((p, idx) => {
@@ -28,18 +28,18 @@ export default function QizhengPalaces({ palaces, stars, mingGong }: QizhengPala
           return (
             <div
               key={p.signBranch}
-              className={`panel-console hud-frame anim-scale-in p-3 ${isMing ? "ring-1 ring-cinnabar-500/55" : ""}`}
+              className={`panel-console  anim-scale-in p-3 ${isMing ? "ring-1 ring-cinnabar-500/55" : ""}`}
               style={{ animationDelay: `${Math.min(idx * 50, 550)}ms` }}
             >
               <div className="flex items-center justify-between">
-                <span className="console-label">第 {idx + 1} 宫</span>
+                <span className="font-song text-xs tracking-wider">第 {idx + 1} 宫</span>
                 <span className="text-base font-bold text-gold-300">{p.palace}</span>
               </div>
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="gz-char text-[16px] leading-none text-paper-200">
                   {p.signBranch}
                 </span>
-                <span className="console-value text-[10px]">宫支 {p.signBranch}</span>
+                <span className="font-song text-[10px]">宫支 {p.signBranch}</span>
               </div>
               <div className="mt-2 border-t border-gold-500/10 pt-1.5">
                 {starList.length === 0 ? (
@@ -57,7 +57,7 @@ export default function QizhengPalaces({ palaces, stars, mingGong }: QizhengPala
                         >
                           {s.name}
                         </span>
-                        <span className="console-value text-[10px]">
+                        <span className="font-song text-[10px]">
                           {s.xiu}
                           {s.retrograde ? " ·逆" : ""}
                         </span>

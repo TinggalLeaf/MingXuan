@@ -60,7 +60,7 @@ export default function AstrolabeWheel({ data }: AstrolabeWheelProps) {
   }
 
   return (
-    <div className="panel-console hud-frame relative overflow-hidden p-3 sm:p-4">
+    <div className="card-xuan relative rounded-sm p-3 outline outline-1 outline-offset-[-5px] outline-gold-500/15 sm:p-4">
       {/* 背景缓转装饰环（低透明度，纯装饰） */}
       <div
         aria-hidden
@@ -70,8 +70,8 @@ export default function AstrolabeWheel({ data }: AstrolabeWheelProps) {
         aria-hidden
         className="anim-spin-slow pointer-events-none absolute left-1/2 top-1/2 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-gold-500/8 [animation-direction:reverse]"
       />
-      <h3 className="console-title relative mb-2 text-base">
-        <span className="seq">WHL</span>本命盘
+      <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 relative mb-2 text-base">
+        <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">命盘</span>本命星盘
       </h3>
       <div className="anim-scale-in relative overflow-hidden">
         <svg

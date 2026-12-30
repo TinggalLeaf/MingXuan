@@ -2,9 +2,11 @@
  * 明玄 · 全局设置（外观 / 字体 / 主题 / 偏好）
  *
  * - 外观设置同步写入 document.documentElement 上的 data-* / CSS 变量，立即生效。
- * - 持久化：浏览器端 localStorage，Tauri 下同步到 Rust profiles.json 之外的 settings.json。
- * - 任何页面 listen「mx-settings-changed」事件以响应外部修改。
+ * - 持久化：统一走 storage.ts（localStorage 镜像 + Tauri KV 磁盘文件自动落盘）。
+ * - 任何页面 listen「mx-settings-changed」事件以响应外部修改（含跨标签与水合同步）。
  */
+
+import { onStorageChange, storageSet, storageGet } from "@/lib/storage";
 
 export type ThemeMode = "dark" | "light" | "system";
 
@@ -183,30 +185,52 @@ const FONT_STACK: Record<FontFamily, string> = {
   custom: '__CUSTOM__', // 运行时由 customFontName 替换
 };
 
-/** 加载本地设置（无则返回默认值） */
-export function loadSettings(): AppSettings {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-  } catch {
-    /* ignore */
+function sanitizeSettings(raw: unknown): AppSettings {
+  const merged: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Partial<AppSettings>) : {}),
+  };
+  if (merged.themeMode !== "dark" && merged.themeMode !== "light" && merged.themeMode !== "system") {
+    merged.themeMode = DEFAULT_SETTINGS.themeMode;
   }
-  return { ...DEFAULT_SETTINGS };
+  if (typeof merged.followSystem !== "boolean") merged.followSystem = DEFAULT_SETTINGS.followSystem;
+  if (typeof merged.fontFamily !== "string" || !merged.fontFamily) merged.fontFamily = DEFAULT_SETTINGS.fontFamily;
+  if (typeof merged.customFontName !== "string") merged.customFontName = DEFAULT_SETTINGS.customFontName;
+  if (merged.fontWeight !== "normal" && merged.fontWeight !== "medium" && merged.fontWeight !== "bold") {
+    merged.fontWeight = DEFAULT_SETTINGS.fontWeight;
+  }
+  merged.fontScale = Number.isFinite(merged.fontScale)
+    ? Math.min(1.3, Math.max(0.85, merged.fontScale))
+    : DEFAULT_SETTINGS.fontScale;
+  if (!["concise", "standard", "detailed", "classical"].includes(merged.aiTemplate)) {
+    merged.aiTemplate = DEFAULT_SETTINGS.aiTemplate;
+  }
+  if (typeof merged.markdownEnhanced !== "boolean") merged.markdownEnhanced = DEFAULT_SETTINGS.markdownEnhanced;
+  if (typeof merged.reduceMotion !== "boolean") merged.reduceMotion = DEFAULT_SETTINGS.reduceMotion;
+  if (typeof merged.dreamAiParse !== "boolean") merged.dreamAiParse = DEFAULT_SETTINGS.dreamAiParse;
+  if (typeof merged.preferredChartId !== "string") merged.preferredChartId = DEFAULT_SETTINGS.preferredChartId;
+  return merged;
 }
 
-/** 保存并应用设置 */
+/** 加载本地设置（无或损坏时返回默认值） */
+export function loadSettings(): AppSettings {
+  return sanitizeSettings(storageGet<unknown>(LS_KEY, null));
+}
+
+/** 保存并应用设置（storageSet 同步通知下方订阅器完成应用与广播） */
 export function saveSettings(patch: Partial<AppSettings>): AppSettings {
-  const next = { ...loadSettings(), ...patch };
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(next));
-  } catch {
-    /* ignore */
-  }
-  applySettings(next);
-  // 通知订阅者
-  window.dispatchEvent(new CustomEvent("mx-settings-changed", { detail: next }));
+  const next = sanitizeSettings({ ...loadSettings(), ...patch });
+  storageSet(LS_KEY, next);
   return next;
 }
+
+onStorageChange(LS_KEY, () => {
+  const s = loadSettings();
+  if (typeof document !== "undefined") applySettings(s);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("mx-settings-changed", { detail: s }));
+  }
+});
 
 /** 把设置应用到 documentElement（主题/字体/动效） */
 export function applySettings(s: AppSettings) {
@@ -225,7 +249,7 @@ export function applySettings(s: AppSettings) {
     // 用引号包裹名称（支持空格/中文），加系统兜底
     stack = name ? `"${name}", ${FONT_STACK.system}` : FONT_STACK.system;
   } else {
-    stack = FONT_STACK[s.fontFamily];
+    stack = FONT_STACK[s.fontFamily] || FONT_STACK.system;
   }
   root.style.setProperty("--font-app", stack);
   root.style.setProperty("--font-app-weight", s.fontWeight === "bold" ? "700" : s.fontWeight === "medium" ? "550" : "400");

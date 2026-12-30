@@ -1,31 +1,23 @@
 import type { ReactNode } from "react";
 import Reveal from "@/components/motion/Reveal";
+import { toCnNum, toCnSeq } from "@/components/classical/Ornament";
 
-/**
- * 术数模块通用分节卡片：标题 + 内容区。
- * 用于 Taiyi / Huangji / Wuyun / Lingqian 等数据展示。
- * 默认以 Reveal 滚动显现入场（只动 transform/opacity）。
- */
 export interface SectionProps {
   title: string;
   subtitle?: string;
   tone?: "gold" | "cinnabar" | "paper";
-  /** 区段序号（按页面内出现顺序，如 01 / 02） */
   seq?: string;
   children: ReactNode;
   className?: string;
-  /** 内容区是否使用 padding 容器（默认 true） */
   padded?: boolean;
-  /** 是否启用滚动显现入场（默认 true） */
   reveal?: boolean;
-  /** 入场延迟（ms），用于多卡级联 */
   revealDelay?: number;
 }
 
-const TONE_BG: Record<NonNullable<SectionProps["tone"]>, string> = {
-  gold: "bg-gold-500/15 text-gold-300 border-gold-500/30",
-  cinnabar: "bg-cinnabar-500/15 text-cinnabar-400 border-cinnabar-500/30",
-  paper: "bg-paper-100/10 text-paper-200 border-paper-300/30",
+const TONE_BAR: Record<NonNullable<SectionProps["tone"]>, string> = {
+  gold: "bg-gold-500",
+  cinnabar: "bg-cinnabar-500",
+  paper: "bg-paper-300",
 };
 
 export default function Section({
@@ -34,23 +26,26 @@ export default function Section({
   tone = "gold",
   seq,
   children,
-  className,
+  className = "",
   padded = true,
   reveal = true,
   revealDelay = 0,
 }: SectionProps) {
+  const seqLabel = seq ? toCnSeq(seq) : undefined;
   const card = (
-    <section className={`panel-console ${className ?? ""}`}>
-      <header className="flex flex-wrap items-baseline gap-3 border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title flex-1 text-base">
-          {seq && <span className="seq">{seq}</span>}
-          <span className={`inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-bold ${TONE_BG[tone]}`}>
-            {title}
-          </span>
+    <section className={`card-xuan relative rounded-sm outline outline-1 outline-offset-[-5px] outline-gold-500/15 ${className}`}>
+      <span aria-hidden className="pointer-events-none absolute left-1.5 top-1.5 h-2.5 w-2.5 border-l border-t border-gold-400/45" />
+      <span aria-hidden className="pointer-events-none absolute right-1.5 top-1.5 h-2.5 w-2.5 border-r border-t border-gold-400/45" />
+      <header className="flex flex-wrap items-baseline gap-3 border-b border-gold-500/15 px-5 py-3.5 sm:px-6">
+        <h2 className="flex flex-1 flex-wrap items-center gap-2.5 font-song text-base font-bold tracking-wider text-gold-200">
+          {seqLabel ? (
+            <span className="font-kai text-xs font-normal tracking-widest text-cinnabar-400">{seqLabel}</span>
+          ) : (
+            <span className={`inline-block h-2 w-2 rotate-45 ${TONE_BAR[tone]}`} />
+          )}
+          <span>{title}</span>
         </h2>
-        {subtitle && (
-          <span className="console-label text-paper-400">{subtitle}</span>
-        )}
+        {subtitle && <span className="font-song text-xs text-paper-400">{subtitle}</span>}
       </header>
       <div className={padded ? "px-5 py-4 sm:px-6" : ""}>{children}</div>
     </section>
@@ -63,7 +58,6 @@ export default function Section({
   );
 }
 
-/** 键值对网格：标签 + 值，响应式列数。 */
 export interface KeyValueGridProps {
   items: ReadonlyArray<{ label: string; value: ReactNode; tone?: "default" | "gold" | "cinnabar" | "paper" }>;
   columns?: 2 | 3 | 4;
@@ -85,24 +79,17 @@ const COLS_CLASS: Record<2 | 3 | 4, string> = {
 
 export function KeyValueGrid({ items, columns = 3, className }: KeyValueGridProps) {
   return (
-    <div
-      className={`grid grid-cols-1 gap-x-6 gap-y-3 text-sm ${COLS_CLASS[columns]} ${className ?? ""}`}
-    >
+    <div className={`grid grid-cols-1 gap-x-6 gap-y-3 font-song text-sm ${COLS_CLASS[columns]} ${className ?? ""}`}>
       {items.map((it, i) => (
-        <div key={i} className="flex flex-col">
-          <span className="console-label">
-            {it.label}
-          </span>
-          <span className={`mt-0.5 ${TONE_TEXT[it.tone ?? "default"]}`}>
-            {it.value ?? "—"}
-          </span>
+        <div key={i} className="flex flex-col border-l border-gold-500/15 pl-3">
+          <span className="text-xs tracking-wider text-paper-400">{it.label}</span>
+          <span className={`mt-1 ${TONE_TEXT[it.tone ?? "default"]}`}>{it.value ?? "—"}</span>
         </div>
       ))}
     </div>
   );
 }
 
-/** 列表渲染：带序号。 */
 export interface NumberedListProps {
   items: ReadonlyArray<{ title: string; subtitle?: string; body?: ReactNode }>;
   className?: string;
@@ -114,22 +101,18 @@ export function NumberedList({ items, className }: NumberedListProps) {
       {items.map((it, i) => (
         <li
           key={i}
-          className="anim-fade-up flex gap-3 rounded-lg border border-gold-500/10 bg-ink-900/40 px-3 py-2"
+          className="anim-fade-up flex gap-3 rounded-sm border border-gold-500/15 bg-ink-900/40 px-3.5 py-2.5"
           style={{ animationDelay: `${Math.min(i * 80, 480)}ms` }}
         >
-          <span className="console-value mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-gold-500/40 text-[11px]">
-            {String(i + 1).padStart(2, "0")}
+          <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border border-cinnabar-500/40 bg-cinnabar-500/10 font-kai text-xs text-cinnabar-400">
+            {toCnNum(i + 1)}
           </span>
           <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-2">
-              <span className="font-bold text-paper-100">{it.title}</span>
-              {it.subtitle && (
-                <span className="console-label text-paper-500">{it.subtitle}</span>
-              )}
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="font-song font-bold text-paper-100">{it.title}</span>
+              {it.subtitle && <span className="font-song text-xs text-paper-400">{it.subtitle}</span>}
             </div>
-            {it.body != null && (
-              <div className="mt-1 text-xs text-paper-300">{it.body}</div>
-            )}
+            {it.body != null && <div className="mt-1 text-xs leading-relaxed text-paper-300">{it.body}</div>}
           </div>
         </li>
       ))}

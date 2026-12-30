@@ -27,14 +27,14 @@ export default function YearDetail({ point, onClose }: YearDetailProps) {
   const up = point.close >= point.open;
 
   return (
-    <div className="panel-console hud-frame anim-fade-right space-y-4 p-5">
+    <div className="card-xuan anim-fade-right space-y-4 rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
       <header className="flex items-start justify-between gap-3 border-b border-gold-500/15 pb-3">
         <div>
-          <div className="console-label">
-            <span className="console-value">{point.year}</span> 年 · <span className="console-value">{point.age}</span> 岁 · YEAR DETAIL
+          <div className="font-song text-xs tracking-wider">
+            <span className="font-song">{point.year}</span> 年 · <span className="font-song">{point.age}</span> 岁 · 流年详批
           </div>
-          <h3 className="console-title mt-1 text-base">
-            <span className="seq">DT</span>
+          <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mt-1 text-base">
+            <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">岁运</span>
             <span className={`gz-char ${gzCls0}`}>{gz.charAt(0)}</span>
             <span className={`gz-char ${gzCls1}`}>{gz.charAt(1)}</span>
             <span className="text-sm text-paper-400">流年干支</span>
@@ -44,7 +44,7 @@ export default function YearDetail({ point, onClose }: YearDetailProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-gold-500/20 px-2 py-1 text-xs text-paper-400 hover:border-gold-500 hover:text-gold-300"
+            className="rounded-sm border border-gold-500/20 px-2 py-1 text-xs text-paper-400 hover:border-gold-500 hover:text-gold-300"
           >
             关闭
           </button>
@@ -52,28 +52,28 @@ export default function YearDetail({ point, onClose }: YearDetailProps) {
       </header>
 
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <div className="rounded-md border border-gold-500/15 bg-ink-900/60 px-3 py-2">
-          <div className="console-label">天干十神</div>
+        <div className="rounded-sm border border-gold-500/15 bg-ink-900/60 px-3 py-2">
+          <div className="font-song text-xs tracking-wider">天干十神</div>
           <div className="text-base font-bold text-gold-300">{point.tenGod}</div>
         </div>
-        <div className="rounded-md border border-gold-500/15 bg-ink-900/60 px-3 py-2">
-          <div className="console-label">地支主气</div>
+        <div className="rounded-sm border border-gold-500/15 bg-ink-900/60 px-3 py-2">
+          <div className="font-song text-xs tracking-wider">地支主气</div>
           <div className="text-base font-bold text-gold-300">{point.tenGodZhi}</div>
         </div>
-        <div className="rounded-md border border-gold-500/15 bg-ink-900/60 px-3 py-2">
-          <div className="console-label">所属大运</div>
+        <div className="rounded-sm border border-gold-500/15 bg-ink-900/60 px-3 py-2">
+          <div className="font-song text-xs tracking-wider">所属大运</div>
           <div className="text-base text-paper-100">
-            {point.daYun}（<span className="console-value">{point.daYunStartAge}</span> 岁起）
+            {point.daYun}（<span className="font-song">{point.daYunStartAge}</span> 岁起）
           </div>
         </div>
-        <div className="rounded-md border border-gold-500/15 bg-ink-900/60 px-3 py-2">
-          <div className="console-label">流年五行</div>
+        <div className="rounded-sm border border-gold-500/15 bg-ink-900/60 px-3 py-2">
+          <div className="font-song text-xs tracking-wider">流年五行</div>
           <div className="text-base text-paper-100">{point.wuxing}</div>
         </div>
       </div>
 
       <div>
-        <div className="console-label mb-1">K 线四值 · OHLC</div>
+        <div className="font-song text-xs tracking-wider mb-1">本年气数四值 · 开高低收</div>
         <div className="grid grid-cols-4 gap-2 text-center">
           {[
             { label: "开", val: point.open },
@@ -83,15 +83,15 @@ export default function YearDetail({ point, onClose }: YearDetailProps) {
           ].map((c) => (
             <div
               key={c.label}
-              className="rounded-md border border-gold-500/15 bg-ink-900/60 px-2 py-2"
+              className="rounded-sm border border-gold-500/15 bg-ink-900/60 px-2 py-2"
             >
-              <div className="console-label">{c.label}</div>
-              <div className="text-lg font-bold console-value text-paper-50">{c.val}</div>
+              <div className="font-song text-xs tracking-wider">{c.label}</div>
+              <div className="text-lg font-bold font-song text-paper-50">{c.val}</div>
             </div>
           ))}
         </div>
         <div className="mt-2 text-center text-xs text-paper-400">
-          均分 <span className="text-gold-300 font-bold console-value">{point.score}</span>
+          均分 <span className="text-gold-300 font-bold font-song">{point.score}</span>
           <span className={`ml-2 ${up ? "text-cinnabar-400" : "text-jade-400"}`}>
             {up ? "▲ 阳线" : "▼ 阴线"}
           </span>
@@ -99,21 +99,21 @@ export default function YearDetail({ point, onClose }: YearDetailProps) {
       </div>
 
       <div>
-        <div className="console-label mb-2">六维走势</div>
+        <div className="font-song text-xs tracking-wider mb-2">六维走势</div>
         <div className="space-y-1.5">
           {DIM_LABEL.map(([k, label]) => {
             const v = point.dimensionScores[k];
             const pct = Math.max(0, Math.min(100, v));
             return (
               <div key={k} className="flex items-center gap-2">
-                <div className="console-label w-12">{label}</div>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-800">
+                <div className="font-song text-xs tracking-wider w-12">{label}</div>
+                <div className="h-2 flex-1 overflow-hidden rounded-none bg-ink-800">
                   <div
                     className="h-full bg-gold-500"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <div className="console-value w-10 text-right text-xs">
+                <div className="font-song w-10 text-right text-xs">
                   {v.toFixed(1)}
                 </div>
               </div>
@@ -123,7 +123,7 @@ export default function YearDetail({ point, onClose }: YearDetailProps) {
       </div>
 
       <div>
-        <div className="console-label mb-1">冲合刑害</div>
+        <div className="font-song text-xs tracking-wider mb-1">冲合刑害</div>
         {point.relations.length === 0 ? (
           <div className="text-xs text-paper-400">无显著关系。</div>
         ) : (
@@ -154,7 +154,7 @@ export default function YearDetail({ point, onClose }: YearDetailProps) {
                   {r.kind}
                 </span>
                 ：{r.between}
-                <span className="ml-2 console-value text-paper-500">
+                <span className="ml-2 font-song text-paper-500">
                   ({r.delta > 0 ? "+" : ""}{r.delta})
                 </span>
               </li>
@@ -164,8 +164,8 @@ export default function YearDetail({ point, onClose }: YearDetailProps) {
       </div>
 
       <div>
-        <div className="console-label mb-1">流年断语</div>
-        <p className="rounded-md border border-gold-500/15 bg-ink-900/60 px-3 py-2 text-sm leading-relaxed text-paper-100">
+        <div className="font-song text-xs tracking-wider mb-1">流年断语</div>
+        <p className="rounded-sm border border-gold-500/15 bg-ink-900/60 px-3 py-2 text-sm leading-relaxed text-paper-100">
           {point.reason}
         </p>
       </div>

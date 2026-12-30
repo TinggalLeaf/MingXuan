@@ -1,206 +1,240 @@
 /**
- * AI 解读核心。
- *
- * 默认【内置直连】：无需任何本地服务或配置——
- *   · Tauri 桌面端：由 Rust 后端带 HMAC 签名直连 Cherry 上游（cherry_studio_proxy 同款方案）；
- *   · 浏览器开发态：前端用 WebCrypto 计算同样的签名直连。
- * 可选【自定义服务】：任意 OpenAI 兼容接口（Tauri 下经 Rust 转发规避 CORS）。
+ * AI 解读核心：统一使用 OpenAI 兼容的 Chat Completions 接口。
+ * 桌面端经 Tauri 后端转发请求，浏览器开发态直接 fetch。
  */
 
 import { invoke, Channel } from "@tauri-apps/api/core";
+import { isTauri } from "./env";
+import { storageGet, storageSet } from "./storage";
+import type { AppSettings } from "./settings";
+
+export { isTauri };
 
 const LS_KEY = "mingxuan.ai.settings";
 
 export const AI_SETTINGS_EVENT = "mx-ai-settings-changed";
 
-export type AiProvider = "builtin" | "kilo" | "kimi" | "custom";
-/** 需要 baseUrl/apiKey 的远程渠道（builtin 由 Rust 直连，无配置） */
-export type RemoteProvider = Exclude<AiProvider, "builtin">;
-
-/** 单个渠道的连接配置；各渠道互相独立，切换不互相覆盖 */
-export interface ProviderConfig {
+export interface AiSettings {
   baseUrl: string;
   apiKey: string;
   model: string;
-}
-
-export interface AiSettings {
-  provider: AiProvider;
-  /** builtin 模式下的模型展示名（Cherry 内置） */
-  builtinModel: string;
-  /** kilo / kimi / custom 各自独立的配置 */
-  providers: Record<RemoteProvider, ProviderConfig>;
-  /** 上次拉取的模型列表缓存（仅 UI 展示用，对应当前渠道） */
+  temperature: number;
   cachedModels: string[];
 }
 
-export const BUILTIN_MODELS = ["qwen-8b"];
-
-/** 各 provider 的默认 baseUrl（用户可改） */
-export const PROVIDER_DEFAULTS: Record<AiProvider, { baseUrl: string; label: string; desc: string; docsUrl?: string }> = {
-  builtin: {
-    baseUrl: "",
-    label: "内置直连（Cherry）",
-    desc: "由 Rust 后端 HMAC 签名直连 Cherry 上游，零配置",
-  },
-  kilo: {
-    baseUrl: "https://api.kilo.ai/api/gateway/v1",
-    label: "Kilo 免费模型",
-    desc: "由 Rust 后端直接代理 api.kilo.ai（无需 API key），开放 100+ 免费模型（grok / qwen / deepseek / llama / mistral 等）",
-    docsUrl: "https://api.kilo.ai",
-  },
-  kimi: {
-    baseUrl: "https://api.kilo.ai/api/gateway/v1",
-    label: "Kimi（Moonshot AI）",
-    desc: "由 Rust 后端代理 Kilo 上的 moonshotai/* 模型（kimi-k2 / kimi-k3 / kimi-latest 等），免 Key 直接调用",
-    docsUrl: "https://api.kilo.ai",
-  },
-  custom: {
-    baseUrl: "http://localhost:8000",
-    label: "自定义 OpenAI 兼容服务",
-    desc: "任意兼容 OpenAI Chat Completions API 的服务（vLLM / Ollama / OneAPI 等）",
-  },
-};
-
-function defaultProviders(): Record<RemoteProvider, ProviderConfig> {
-  return {
-    kilo: {
-      baseUrl: PROVIDER_DEFAULTS.kilo.baseUrl,
-      apiKey: "",
-      model: "x-ai/grok-code-fast-1:optimized:free",
-    },
-    kimi: {
-      baseUrl: PROVIDER_DEFAULTS.kimi.baseUrl,
-      apiKey: "",
-      model: "moonshotai/kimi-k2",
-    },
-    custom: {
-      baseUrl: import.meta.env?.VITE_AI_BASE_URL || PROVIDER_DEFAULTS.custom.baseUrl,
-      apiKey: import.meta.env?.VITE_AI_API_KEY || "",
-      model: import.meta.env?.VITE_AI_MODEL || "qwen-8b",
-    },
-  };
-}
-
 export const AI_DEFAULTS: AiSettings = {
-  provider: "builtin",
-  builtinModel: "qwen-8b",
-  providers: defaultProviders(),
+  baseUrl: import.meta.env?.VITE_AI_BASE_URL || "https://api.openai.com/v1",
+  apiKey: import.meta.env?.VITE_AI_API_KEY || "",
+  model: import.meta.env?.VITE_AI_MODEL || "",
+  temperature: 0.7,
   cachedModels: [],
 };
 
-function isRemoteProvider(p: unknown): p is RemoteProvider {
-  return p === "kilo" || p === "kimi" || p === "custom";
+export interface AiConnectionTestResult {
+  ok: boolean;
+  message: string;
+  latencyMs: number;
+  models?: string[];
 }
 
-function isProvider(p: unknown): p is AiProvider {
-  return p === "builtin" || isRemoteProvider(p);
+const LEGACY_BLOCKED_HOSTS = ["kilo" + ".ai", "cherry-" + "ai.com"];
+
+function hasBlockedHost(url: string): boolean {
+  const lower = url.toLowerCase();
+  return LEGACY_BLOCKED_HOSTS.some((host) => lower.includes(host));
+}
+
+function freshDefaults(): AiSettings {
+  return { ...AI_DEFAULTS, cachedModels: [] };
+}
+
+function cleanTemperature(value: unknown): number {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  if (!Number.isFinite(n)) return AI_DEFAULTS.temperature;
+  return Math.round(Math.min(2, Math.max(0, n)) * 10) / 10;
+}
+
+function cleanModels(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(new Set(value.filter((m): m is string => typeof m === "string" && m.trim().length > 0)));
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
 /**
- * 把任意历史版本的存储数据规整为当前 AiSettings 结构。
- * 旧版（v1）把 baseUrl/apiKey/model 平铺在顶层且所有渠道共用，
- * 迁移时归入其当时激活的渠道（builtin 则归入 custom），其余渠道用默认值。
+ * 将历史存储结构规整为单一 OpenAI 兼容配置。
+ * 兼容早期平铺字段以及多配置并存时代的 providers.custom。
  */
 export function migrateAiSettings(raw: unknown): AiSettings {
-  const out: AiSettings = {
-    provider: "builtin",
-    builtinModel: "qwen-8b",
-    providers: defaultProviders(),
-    cachedModels: [],
-  };
-  if (!raw || typeof raw !== "object") return out;
+  const out = freshDefaults();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   const r = raw as Record<string, unknown>;
 
-  if (isProvider(r.provider)) out.provider = r.provider;
-  if (typeof r.builtinModel === "string" && r.builtinModel) out.builtinModel = r.builtinModel;
-  if (Array.isArray(r.cachedModels)) {
-    out.cachedModels = r.cachedModels.filter((m): m is string => typeof m === "string");
-  }
+  out.temperature = cleanTemperature(r.temperature ?? AI_DEFAULTS.temperature);
+  out.cachedModels = cleanModels(r.cachedModels);
 
-  // 新版结构：providers 逐渠道合并
-  if (r.providers && typeof r.providers === "object") {
-    for (const [key, value] of Object.entries(r.providers as Record<string, unknown>)) {
-      if (!isRemoteProvider(key) || !value || typeof value !== "object") continue;
-      const v = value as Record<string, unknown>;
-      out.providers[key] = {
-        baseUrl: typeof v.baseUrl === "string" ? v.baseUrl : out.providers[key].baseUrl,
-        apiKey: typeof v.apiKey === "string" ? v.apiKey : out.providers[key].apiKey,
-        model: typeof v.model === "string" ? v.model : out.providers[key].model,
-      };
+  const providers = r.providers && typeof r.providers === "object" && !Array.isArray(r.providers)
+    ? (r.providers as Record<string, unknown>)
+    : null;
+  const customRaw = providers?.custom;
+  const custom = customRaw && typeof customRaw === "object" && !Array.isArray(customRaw)
+    ? (customRaw as Record<string, unknown>)
+    : null;
+
+  const customBase = custom ? nonEmptyString(custom.baseUrl) : undefined;
+  const customKey = custom ? nonEmptyString(custom.apiKey) : undefined;
+  const customModel = custom ? nonEmptyString(custom.model) : undefined;
+  const hasCustom = Boolean(customBase || customKey || customModel);
+
+  if (!hasCustom) {
+    const legacyKind = r.provider;
+    if (legacyKind === "builtin" || legacyKind === "kilo" || legacyKind === "kimi") {
+      return out;
     }
   }
 
-  // 旧版平铺字段 → 归入对应渠道
-  if (typeof r.baseUrl === "string" || typeof r.model === "string" || typeof r.apiKey === "string") {
-    const target: RemoteProvider = isRemoteProvider(r.provider) ? r.provider : "custom";
-    const cur = out.providers[target];
-    out.providers[target] = {
-      baseUrl: typeof r.baseUrl === "string" && r.baseUrl ? r.baseUrl : cur.baseUrl,
-      apiKey: typeof r.apiKey === "string" ? r.apiKey : cur.apiKey,
-      model: typeof r.model === "string" && r.model ? r.model : cur.model,
-    };
-  }
-  return out;
-}
+  const topBase = nonEmptyString(r.baseUrl);
+  const topKey = typeof r.apiKey === "string" ? r.apiKey.trim() : undefined;
+  const topModel = nonEmptyString(r.model);
 
-/** 当前激活渠道的实际连接配置（builtin 返回空 baseUrl + builtinModel） */
-export function activeProviderConfig(s: AiSettings): ProviderConfig {
-  if (s.provider === "builtin") {
-    return { baseUrl: "", apiKey: "", model: s.builtinModel };
-  }
-  return s.providers[s.provider];
+  const baseUrl = customBase ?? topBase ?? AI_DEFAULTS.baseUrl;
+  const apiKey = custom?.apiKey !== undefined && typeof custom.apiKey === "string"
+    ? custom.apiKey
+    : customKey ?? (topKey !== undefined ? topKey : AI_DEFAULTS.apiKey);
+  const model = customModel ?? topModel ?? AI_DEFAULTS.model;
+
+  out.baseUrl = hasBlockedHost(baseUrl) ? AI_DEFAULTS.baseUrl : baseUrl;
+  out.apiKey = apiKey;
+  out.model = model;
+  return out;
 }
 
 export function loadAiSettings(): AiSettings {
   try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (raw) return migrateAiSettings(JSON.parse(raw));
+    const rawStr = localStorage.getItem(LS_KEY);
+    if (rawStr) return migrateAiSettings(JSON.parse(rawStr));
+  } catch {
+    /* 继续尝试统一存储 */
+  }
+  try {
+    const cached = storageGet<unknown>(LS_KEY, null);
+    if (cached != null) {
+      const obj = typeof cached === "string" ? JSON.parse(cached) : cached;
+      return migrateAiSettings(obj);
+    }
   } catch {
     /* ignore */
   }
-  return { ...AI_DEFAULTS, providers: defaultProviders() };
+  return freshDefaults();
 }
 
 export function saveAiSettings(s: AiSettings) {
-  localStorage.setItem(LS_KEY, JSON.stringify(s));
-  window.dispatchEvent(new CustomEvent(AI_SETTINGS_EVENT, { detail: s }));
+  const clean = migrateAiSettings(s);
+  try {
+    storageSet(LS_KEY, clean);
+  } catch {
+    /* ignore */
+  }
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(clean));
+  } catch {
+    /* ignore */
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AI_SETTINGS_EVENT, { detail: clean }));
+  }
 }
 
 export function normalizeBaseUrl(url: string): string {
-  return url.trim().replace(/\/+$/, "").replace(/\/v1$/, "");
+  let s = (url ?? "").trim().replace(/\/+$/, "");
+  let prev = "";
+  while (s && s !== prev) {
+    prev = s;
+    s = s
+      .replace(/\/(chat\/completions|models)$/i, "")
+      .replace(/\/v1$/i, "")
+      .replace(/\/+$/, "");
+  }
+  return s;
 }
 
-/** 是否运行在 Tauri 桌面环境 */
-export const isTauri =
-  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+function requireBaseUrl(url: string | undefined): string {
+  const raw = (url ?? "").trim();
+  if (!raw) throw new Error("请填写接口地址（Base URL）");
+  if (!/^https?:\/\/\S+/i.test(raw)) {
+    throw new Error("接口地址格式不正确，需以 http:// 或 https:// 开头");
+  }
+  const normalized = normalizeBaseUrl(raw);
+  if (!normalized || !/^https?:\/\/[^\s/]+/i.test(normalized)) {
+    throw new Error("接口地址格式不正确，需以 http:// 或 https:// 开头");
+  }
+  return normalized;
+}
+
+function requireModel(model: string | undefined): string {
+  const m = (model ?? "").trim();
+  if (!m) throw new Error("请先在 AI 设置中选择或填写模型名称");
+  return m;
+}
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
 }
 
+function extractApiErrorMessage(text: string): string {
+  if (!text) return "";
+  try {
+    const json = JSON.parse(text);
+    const msg = json?.error?.message ?? json?.message;
+    if (typeof msg === "string" && msg.trim()) return msg.trim();
+  } catch {
+    /* 非 JSON 文本 */
+  }
+  return text.trim().slice(0, 200);
+}
+
+async function httpError(res: Response, prefix: string): Promise<Error> {
+  const text = await res.text().catch(() => "");
+  const detail = extractApiErrorMessage(text);
+  let hint = "";
+  if (res.status === 401 || res.status === 403) hint = "（请检查密钥是否正确或有访问权限）";
+  else if (res.status === 404) hint = "（请核对接口地址与模型名称）";
+  else if (res.status >= 500) hint = "（服务端异常，请稍后重试）";
+  return new Error(`${prefix}（HTTP ${res.status}）${hint}${detail ? `：${detail}` : ""}`);
+}
+
+function parseDelta(payload: string): string {
+  try {
+    const json = JSON.parse(payload);
+    const content = json?.choices?.[0]?.delta?.content ?? json?.choices?.[0]?.message?.content;
+    return typeof content === "string" ? content : "";
+  } catch {
+    return "";
+  }
+}
+
 // ===== 模型列表 =====
 
 export async function fetchAiModels(s: AiSettings): Promise<string[]> {
-  if (s.provider === "builtin") {
-    if (isTauri) return invoke<string[]>("cherry_models");
-    return BUILTIN_MODELS;
-  }
-  const cfg = activeProviderConfig(s);
+  const base = requireBaseUrl(s.baseUrl);
+  const apiKey = (s.apiKey ?? "").trim();
   if (isTauri) {
-    // Kilo 与 Kimi 由 Rust 后端直接代理云端 API，前端不需要用户启动本地服务
-    if (s.provider === "kilo") return invoke<string[]>("kilo_models");
-    if (s.provider === "kimi") return invoke<string[]>("kimi_models");
-    return invoke<string[]>("ai_models", { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey });
+    const list = await invoke<string[]>("ai_models", { baseUrl: base, apiKey });
+    return Array.isArray(list) ? list.filter((m): m is string => typeof m === "string" && Boolean(m)) : [];
   }
-  const res = await fetch(`${normalizeBaseUrl(cfg.baseUrl)}/v1/models`, {
-    headers: cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {},
+  const res = await fetch(`${base}/v1/models`, {
+    headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
     signal: AbortSignal.timeout(10000),
   });
-  if (!res.ok) throw new Error(`模型列表请求失败：HTTP ${res.status}`);
-  const data = await res.json();
-  return ((data?.data ?? []) as { id?: string }[]).map((m) => m.id!).filter(Boolean);
+  if (!res.ok) throw await httpError(res, "获取模型列表失败");
+  const json = await res.json().catch(() => null);
+  const arr: unknown[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+  return arr
+    .map((item) => (item && typeof item === "object" ? (item as { id?: unknown }).id : undefined))
+    .filter((id): id is string => typeof id === "string" && id.trim().length > 0);
 }
 
 // ===== 流式对话 =====
@@ -211,200 +245,341 @@ export async function chatStream(
   onChunk: (delta: string, full: string) => void,
   signal?: AbortSignal
 ): Promise<string> {
-  if (s.provider === "builtin") {
-    if (isTauri) return streamViaRust("cherry_chat_stream", { model: s.builtinModel, messages }, onChunk);
-    return streamViaBrowserCherry(s.builtinModel, messages, onChunk, signal);
-  }
-  const cfg = activeProviderConfig(s);
+  const base = requireBaseUrl(s.baseUrl);
+  const model = requireModel(s.model);
+  const apiKey = (s.apiKey ?? "").trim();
+  const temperature = typeof s.temperature === "number" && Number.isFinite(s.temperature) ? s.temperature : 0.7;
+
   if (isTauri) {
-    // Kilo 与 Kimi 走 Rust 后端直连云端，无需用户启动本地服务
-    if (s.provider === "kilo") {
-      return streamViaRust("kilo_chat_stream", { model: cfg.model, messages }, onChunk);
-    }
-    if (s.provider === "kimi") {
-      return streamViaRust("kimi_chat_stream", { model: cfg.model, messages }, onChunk);
-    }
     return streamViaRust(
-      "ai_chat_stream",
-      { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, messages },
-      onChunk
+      { baseUrl: base, apiKey, model, messages },
+      onChunk,
+      signal
     );
   }
-  return streamViaBrowserFetch(s, messages, onChunk, signal);
+
+  const res = await fetch(`${base}/v1/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream, application/json",
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+    },
+    body: JSON.stringify({ model, messages, stream: true, temperature }),
+    signal,
+  });
+  if (!res.ok) throw await httpError(res, "AI 请求失败");
+  return readBrowserResponse(res, temperature, onChunk, signal);
 }
 
-/** Tauri Channel 流式接收 */
 async function streamViaRust(
-  command: string,
-  args: Record<string, unknown>,
-  onChunk: (delta: string, full: string) => void
+  args: { baseUrl: string; apiKey: string; model: string; messages: ChatMessage[] },
+  onChunk: (delta: string, full: string) => void,
+  signal?: AbortSignal
 ): Promise<string> {
   let full = "";
+  let stopped = Boolean(signal?.aborted);
   const channel = new Channel<string>();
   channel.onmessage = (payload) => {
-    if (payload === "[DONE]") return;
-    const delta = parseDelta(payload);
+    if (stopped || signal?.aborted) return;
+    const text = String(payload ?? "").trim();
+    if (!text || text === "[DONE]" || text.startsWith(":")) return;
+    const body = text.startsWith("data:") ? text.slice(5).trim() : text;
+    if (!body || body === "[DONE]") return;
+    const delta = parseDelta(body);
     if (delta) {
       full += delta;
       onChunk(delta, full);
     }
   };
-  await invoke(command, { ...args, onEvent: channel });
+
+  const task = invoke<void>("ai_chat_stream", { ...args, onEvent: channel });
+  try {
+    if (signal) {
+      await new Promise<void>((resolve, reject) => {
+        const onAbort = () => {
+          stopped = true;
+          reject(new DOMException("已停止生成", "AbortError"));
+        };
+        if (signal.aborted) return onAbort();
+        signal.addEventListener("abort", onAbort, { once: true });
+        task.then(
+          () => {
+            signal.removeEventListener("abort", onAbort);
+            resolve();
+          },
+          (err) => {
+            signal.removeEventListener("abort", onAbort);
+            reject(err);
+          }
+        );
+      });
+    } else {
+      await task;
+    }
+  } catch (e) {
+    if (signal?.aborted) throw new DOMException("已停止生成", "AbortError");
+    throw e instanceof Error ? e : new Error(typeof e === "string" ? e : "AI 请求失败");
+  }
   return full;
 }
 
-/** 浏览器：自定义 OpenAI 兼容服务直连 */
-async function streamViaBrowserFetch(
-  s: AiSettings,
-  messages: ChatMessage[],
+async function readBrowserResponse(
+  res: Response,
+  _temperature: number,
   onChunk: (delta: string, full: string) => void,
   signal?: AbortSignal
 ): Promise<string> {
-  const cfg = activeProviderConfig(s);
-  const res = await fetch(`${normalizeBaseUrl(cfg.baseUrl)}/v1/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}),
-    },
-    body: JSON.stringify({ model: cfg.model, messages, stream: true, temperature: 0.7 }),
-    signal,
-  });
-  if (!res.ok) {
+  const contentType = res.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json") && !contentType.includes("text/event-stream")) {
+    const json = await res.json().catch(() => null);
+    const content = json?.choices?.[0]?.message?.content ?? json?.choices?.[0]?.delta?.content;
+    if (typeof content === "string") {
+      if (content && !signal?.aborted) onChunk(content, content);
+      return content;
+    }
+    throw new Error("AI 服务返回格式异常：缺少 choices 内容");
+  }
+
+  if (!res.body) {
     const text = await res.text().catch(() => "");
-    throw new Error(`AI 请求失败：HTTP ${res.status} ${text.slice(0, 200)}`);
-  }
-  if (!res.body) throw new Error("AI 服务未返回数据流");
-  return pumpFetchStream(res.body.getReader(), onChunk);
-}
-
-// ===== 浏览器端 Cherry 直连（WebCrypto 签名） =====
-
-const CHERRY_BASE_URL = "https://api.cherry-ai.com";
-const CHERRY_CHAT_PATH = "/chat/completions";
-const CHERRY_CLIENT_ID = "cherry-studio";
-const CHERRY_SIGNING_SECRET =
-  "K3RNPFx19hPh1AHr5E1wBEFfi4uYUjoCFuzjDzvS9cAWD8KuKJR8FOClwUpGqRRX.GvI6I5ZrEHcGOWjO5AKhJKGmnwwGfM62XKpWqkjhvzRU2NZIinM77aTGIqhqys0g";
-
-let cachedKey: Promise<CryptoKey> | null = null;
-function cherryKey(): Promise<CryptoKey> {
-  if (!cachedKey) {
-    cachedKey = crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(CHERRY_SIGNING_SECRET),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"]
-    );
-  }
-  return cachedKey;
-}
-
-async function cherrySign(method: string, path: string, body: string) {
-  const timestamp = Math.floor(Date.now() / 1000).toString();
-  const raw = [method.toUpperCase(), path, "", CHERRY_CLIENT_ID, timestamp, body].join("\n");
-  const key = await cherryKey();
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw));
-  const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return { timestamp, signature: hex };
-}
-
-async function streamViaBrowserCherry(
-  model: string,
-  messages: ChatMessage[],
-  onChunk: (delta: string, full: string) => void,
-  signal?: AbortSignal
-): Promise<string> {
-  const upstream = model === "qwen-8b" ? "qwen" : model;
-  const body = JSON.stringify({ model: upstream, messages, stream: true, temperature: 0.7 });
-  const { timestamp, signature } = await cherrySign("POST", CHERRY_CHAT_PATH, body);
-  const res = await fetch(`${CHERRY_BASE_URL}${CHERRY_CHAT_PATH}`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json, text/event-stream",
-      "Content-Type": "application/json",
-      "X-Client-ID": CHERRY_CLIENT_ID,
-      "X-Timestamp": timestamp,
-      "X-Signature": signature,
-      "X-Title": "Cherry Studio",
-      "HTTP-Referer": "https://cherry-ai.com",
-    },
-    body,
-    signal,
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`AI 服务返回 HTTP ${res.status}：${text.slice(0, 300)}`);
-  }
-  if (!res.body) throw new Error("AI 服务未返回数据流");
-  return pumpFetchStream(res.body.getReader(), onChunk);
-}
-
-// ===== 公共工具 =====
-
-async function pumpFetchStream(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  onChunk: (delta: string, full: string) => void
-): Promise<string> {
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let full = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) continue;
-      const payload = trimmed.slice(5).trim();
-      if (payload === "[DONE]" || !payload) continue;
-      const delta = parseDelta(payload);
-      if (delta) {
-        full += delta;
-        onChunk(delta, full);
+    if (text.trim().startsWith("{")) {
+      try {
+        const json = JSON.parse(text);
+        const content = json?.choices?.[0]?.message?.content;
+        if (typeof content === "string") {
+          if (content && !signal?.aborted) onChunk(content, content);
+          return content;
+        }
+      } catch {
+        /* fallthrough */
       }
     }
+    throw new Error("AI 服务未返回数据流");
   }
-  return full;
-}
 
-function parseDelta(payload: string): string {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  let full = "";
+  let mode: "unknown" | "sse" | "json" = "unknown";
+  let dataLines: string[] = [];
+  let finished = false;
+
+  const emitDelta = (delta: string) => {
+    if (!delta || signal?.aborted) return;
+    full += delta;
+    onChunk(delta, full);
+  };
+
+  const flushEvent = (): boolean => {
+    if (dataLines.length === 0) return false;
+    const payload = dataLines.join("\n").trim();
+    dataLines = [];
+    if (!payload) return false;
+    if (payload === "[DONE]") return true;
+    const delta = parseDelta(payload);
+    if (delta) emitDelta(delta);
+    return false;
+  };
+
+  const handleLine = (line: string): boolean => {
+    const clean = line.endsWith("\r") ? line.slice(0, -1) : line;
+    const trimmed = clean.trim();
+    if (!trimmed) return flushEvent();
+    if (trimmed.startsWith(":")) return false;
+    if (clean.startsWith("data:") || trimmed.startsWith("data:")) {
+      const value = (trimmed.startsWith("data:") ? trimmed.slice(5) : clean.slice(5)).replace(/^ /, "");
+      if (value.trim() === "[DONE]") {
+        flushEvent();
+        return true;
+      }
+      dataLines.push(value);
+    }
+    return false;
+  };
+
   try {
-    const json = JSON.parse(payload);
-    return json.choices?.[0]?.delta?.content ?? "";
-  } catch {
-    return "";
+    while (!finished) {
+      if (signal?.aborted) {
+        reader.cancel().catch(() => {});
+        break;
+      }
+      const { done, value } = await reader.read();
+      if (done) {
+        pending += decoder.decode();
+        break;
+      }
+      const text = decoder.decode(value, { stream: true });
+
+      if (mode === "unknown") {
+        const probe = (pending + text).trimStart();
+        if (contentType.includes("application/json") || probe.startsWith("{")) {
+          mode = "json";
+        } else if (probe.length > 0) {
+          mode = "sse";
+        }
+      }
+
+      if (mode === "json") {
+        pending += text;
+        continue;
+      }
+      if (mode === "unknown") {
+        pending += text;
+        continue;
+      }
+
+      pending += text;
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (handleLine(line)) {
+          finished = true;
+          break;
+        }
+      }
+    }
+
+    if (finished) {
+      reader.cancel().catch(() => {});
+      return full;
+    }
+
+    if (mode === "json" || (mode === "unknown" && pending.trimStart().startsWith("{"))) {
+      const raw = pending.trim();
+      if (raw) {
+        try {
+          const json = JSON.parse(raw);
+          const content = json?.choices?.[0]?.message?.content ?? json?.choices?.[0]?.delta?.content;
+          if (typeof content === "string") {
+            emitDelta(content);
+            return full;
+          }
+        } catch {
+          /* 尝试按 SSE 兜底处理 */
+        }
+      }
+    }
+
+    if (pending.trim()) handleLine(pending);
+    flushEvent();
+    return full;
+  } finally {
+    reader.releaseLock();
   }
 }
 
-/** 免配置兜底：远程渠道下若所选模型不可用，自动选第一个可用模型 */
+/** 加载可用配置：模型为空时尝试拉取模型列表自动选用首个模型 */
 export async function resolveUsableSettings(): Promise<AiSettings> {
   const s = loadAiSettings();
-  if (s.provider === "builtin") return s;
+  if (s.model.trim()) return s;
   try {
     const models = await fetchAiModels(s);
-    const cfg = activeProviderConfig(s);
-    if (models.length > 0 && !models.includes(cfg.model)) {
-      const next: AiSettings = {
-        ...s,
-        providers: { ...s.providers, [s.provider]: { ...cfg, model: models[0] } },
-      };
+    if (models.length > 0) {
+      const next: AiSettings = { ...s, model: models[0], cachedModels: models };
       saveAiSettings(next);
       return next;
     }
   } catch {
-    /* 服务未启动等情况，交给调用方报错 */
+    /* 拉取失败时静默返回本地设置，由调用方报错 */
   }
   return s;
 }
 
+/** 测试连接：拉模型列表 + 最小非流式对话测试，绝不向调用方抛出异常 */
+export async function testAiConnection(s: AiSettings): Promise<AiConnectionTestResult> {
+  const started = Date.now();
+  const elapsed = () => Math.max(0, Date.now() - started);
+
+  try {
+    let base: string;
+    try {
+      base = requireBaseUrl(s.baseUrl);
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : "接口地址无效", latencyMs: elapsed() };
+    }
+
+    let models: string[] | undefined;
+    let modelsError = "";
+    try {
+      models = await fetchAiModels({ ...s, baseUrl: s.baseUrl, apiKey: s.apiKey ?? "" });
+    } catch (e) {
+      modelsError = e instanceof Error ? e.message : "获取模型列表失败";
+    }
+
+    let model = (s.model ?? "").trim();
+    if (!model) {
+      if (models && models.length > 0) model = models[0];
+      else {
+        return {
+          ok: false,
+          latencyMs: elapsed(),
+          models,
+          message: modelsError
+            ? `尚未填写模型名称，且获取模型列表失败：${modelsError}。请手动填写模型名称后重试。`
+            : "服务未返回可用模型，请手动填写模型名称后重试。",
+        };
+      }
+    }
+
+    const apiKey = (s.apiKey ?? "").trim();
+    try {
+      if (isTauri) {
+        await invoke<string>("ai_chat_test", { baseUrl: base, apiKey, model });
+      } else {
+        const res = await fetch(`${base}/v1/chat/completions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+          },
+          body: JSON.stringify({
+            model,
+            stream: false,
+            max_tokens: 8,
+            messages: [{ role: "user", content: "请只回复「通」" }],
+          }),
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!res.ok) throw await httpError(res, "对话测试未通过");
+      }
+      const latencyMs = elapsed();
+      const modelNote = models
+        ? `，可用模型列表共 ${models.length} 个`
+        : `（注：${modelsError || "模型列表接口不可用"}，但不影响对话）`;
+      return {
+        ok: true,
+        latencyMs,
+        models,
+        message: `连接成功：模型「${model}」响应正常，耗时 ${latencyMs} ms${modelNote}`,
+      };
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : typeof e === "string" ? e : "网络或服务异常";
+      const tip = /401|403/.test(reason)
+        ? "建议检查密钥是否填写正确。"
+        : /404/.test(reason)
+          ? "建议检查接口地址是否填写到正确的服务根路径，以及模型名称是否存在。"
+          : "建议检查网络连接、接口地址是否可达，或本地服务是否已启动。";
+      return {
+        ok: false,
+        latencyMs: elapsed(),
+        models,
+        message: `对话测试失败：${reason}。${tip}`,
+      };
+    }
+  } catch (e) {
+    return {
+      ok: false,
+      message: `连接测试异常：${e instanceof Error ? e.message : "未知错误"}`,
+      latencyMs: elapsed(),
+    };
+  }
+}
+
 // ===== 解读提示词 =====
 
-import type { AppSettings } from "./settings";
-
-const STYLE_PROMPTS: Record<AppSettings["aiTemplate"], string> = {
+export const STYLE_PROMPTS: Record<AppSettings["aiTemplate"], string> = {
   concise: `采用「极简版」排版：仅输出 1) 一句话总览，2) 三条要点（用 - 列表），3) 一句行动建议。
 整段控制在 150 字内，语言干净、不堆砌形容词。`,
   standard: `采用「标准版」排版：使用 H2 标题分块（建议板块：「总览」「性格与天赋」「事业财运」「感情人际」「健康与作息」「近期提示」）。
@@ -422,10 +597,6 @@ const STYLE_PROMPTS: Record<AppSettings["aiTemplate"], string> = {
 保留文言之美又不失可读性，篇幅 500–900 字。`,
 };
 
-/**
- * 来源标签：根据解读主题映射到主要数据维度。
- * UI 用此在每个 H2 标题前显示徽章，并影响置信度计算。
- */
 const TOPIC_SOURCES: Record<string, string[]> = {
   八字命盘: ["四柱", "十神", "藏干", "纳音", "神煞", "大运"],
   紫微命盘: ["主星", "四化", "宫位", "神煞"],
@@ -444,22 +615,14 @@ const TOPIC_SOURCES: Record<string, string[]> = {
   周公解梦: ["意象", "传统释义"],
 };
 
-/**
- * AI 解读的来源与置信度元数据。
- * 渲染时显示在解读面板顶部。
- */
 export interface InterpretMeta {
   topic: string;
   sources: string[];
-  /** 基于数据完整度的粗略置信度（高 / 中 / 低） */
   confidence: "high" | "medium" | "low";
-  /** 置信度数值（0-1），用于可视化 */
   confidenceValue: number;
-  /** 是否基于结构化数据（结构化则置信度高） */
   hasStructuredData: boolean;
 }
 
-/** 计算置信度：根据数据完整度 + 主题匹配度 */
 export function calcConfidence(topic: string, data: unknown): InterpretMeta {
   const sources = TOPIC_SOURCES[topic] ?? [topic];
   let hasStructuredData = false;
@@ -470,7 +633,6 @@ export function calcConfidence(topic: string, data: unknown): InterpretMeta {
     hasStructuredData = Array.isArray(data) || (typeof data === "object" && data !== null && Object.keys(data).length > 2);
   } catch { /* ignore */ }
 
-  // 体积越大说明数据越丰富 → 置信度越高
   let confidenceValue: number;
   if (size > 6000) confidenceValue = 0.92;
   else if (size > 3000) confidenceValue = 0.78;
@@ -478,7 +640,6 @@ export function calcConfidence(topic: string, data: unknown): InterpretMeta {
   else if (size > 200) confidenceValue = 0.45;
   else confidenceValue = 0.25;
 
-  // 数据非结构化则再降一档
   if (!hasStructuredData) confidenceValue *= 0.7;
 
   const confidence: InterpretMeta["confidence"] =

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageSquareText, X, Send, Square, Trash2, Sparkles } from "lucide-react";
-import { chatStream, resolveUsableSettings, type ChatMessage } from "@/lib/ai";
+import { MessageSquareText, X, Send, Square, Trash2, Sparkles, Settings } from "lucide-react";
+import { AI_SETTINGS_EVENT, chatStream, loadAiSettings, resolveUsableSettings, type ChatMessage } from "@/lib/ai";
+import { storageGet, storageRemove, storageSet } from "@/lib/storage";
 import { useAiContext, type AiContext } from "./aiContext";
 import { MarkdownLite } from "./markdownLite";
+import { AiConfigDialog } from "./AiSettingsButton";
 
-const LS_CHAT_KEY = "mingxuan.ai.chat";
-/** 上下文 JSON 摘要上限 */
+const CHAT_KEY = "mingxuan.ai.chat";
 const CONTEXT_CAP = 12000;
-/** localStorage 持久化的最大消息数 */
-const HISTORY_CAP = 60;
+const HISTORY_CAP = 100;
 
 interface UiMessage {
   role: "user" | "assistant";
@@ -44,15 +44,25 @@ function buildSystemMessage(ctx: AiContext | null): string {
   );
 }
 
+function parseHistory(raw: unknown): UiMessage[] {
+  const arr = typeof raw === "string" ? safeJsonParse(raw) : raw;
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .filter((m): m is UiMessage => Boolean(m) && typeof m === "object" && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .slice(-HISTORY_CAP);
+}
+
+function safeJsonParse(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 function loadHistory(): UiMessage[] {
   try {
-    const raw = localStorage.getItem(LS_CHAT_KEY);
-    if (!raw) return [];
-    const arr = JSON.parse(raw);
-    if (!Array.isArray(arr)) return [];
-    return arr
-      .filter((m): m is UiMessage => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-      .slice(-HISTORY_CAP);
+    return parseHistory(storageGet<unknown>(CHAT_KEY, []));
   } catch {
     return [];
   }
@@ -63,40 +73,41 @@ export interface AiChatDockProps {
   onToggle: () => void;
 }
 
-/**
- * 连续 AI 对话面板：桌面端为右侧 flex 兄弟栏，移动端为全屏抽屉。
- * 自动感知当前页面 AiInterpret 注册的排盘/占卜上下文。
- */
 export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
   const ctx = useAiContext();
   const [messages, setMessages] = useState<UiMessage[]>(loadHistory);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState("");
+  const [hasModel, setHasModel] = useState(() => Boolean(loadAiSettings().model.trim()));
+  const [configOpen, setConfigOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // 持久化对话历史
   useEffect(() => {
     try {
-      localStorage.setItem(LS_CHAT_KEY, JSON.stringify(messages.slice(-HISTORY_CAP)));
+      storageSet(CHAT_KEY, messages.slice(-HISTORY_CAP));
     } catch {
       /* ignore */
     }
   }, [messages]);
 
-  // 新消息/流式输出时滚到底部
+  useEffect(() => {
+    const refresh = () => setHasModel(Boolean(loadAiSettings().model.trim()));
+    window.addEventListener(AI_SETTINGS_EVENT, refresh);
+    return () => window.removeEventListener(AI_SETTINGS_EVENT, refresh);
+  }, []);
+
   useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [messages, streaming]);
 
-  // 展开时聚焦输入框
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+    if (open && hasModel) inputRef.current?.focus();
+  }, [open, hasModel]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -106,7 +117,6 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
     setInput("");
     setError("");
     const history: UiMessage[] = [...messages, { role: "user", content: text }];
-    // 先放入用户消息与空的 AI 占位
     setMessages([...history, { role: "assistant", content: "" }]);
     setStreaming(true);
     const controller = new AbortController();
@@ -119,6 +129,7 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
 
     try {
       const settings = await resolveUsableSettings();
+      if (!controller.signal.aborted && settings.model.trim()) setHasModel(true);
       await chatStream(
         settings,
         apiMessages,
@@ -134,7 +145,6 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
     } catch (e) {
       if (!controller.signal.aborted) {
         setError(e instanceof Error ? e.message : "AI 请求失败");
-        // 移除空占位，避免留下空白气泡
         setMessages((prev) =>
           prev.length > 0 && prev[prev.length - 1].role === "assistant" && !prev[prev.length - 1].content
             ? prev.slice(0, -1)
@@ -154,6 +164,11 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
   function clear() {
     abortRef.current?.abort();
     setStreaming(false);
+    try {
+      storageRemove(CHAT_KEY);
+    } catch {
+      /* ignore */
+    }
     setMessages([]);
     setError("");
   }
@@ -166,43 +181,52 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
   }
 
   if (!open) {
-    // 收起态：右侧边缘竖向把手
     return (
       <button
         type="button"
         onClick={onToggle}
         title="AI 问盘"
-        className="fixed right-0 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-lg border border-r-0 border-gold-500/30 bg-ink-950/90 px-1.5 py-4 text-gold-400 backdrop-blur-md transition-all hover:border-gold-500 hover:bg-gold-500/10 hover:text-gold-300"
+        className="fixed right-0 top-1/2 z-40 flex w-9 -translate-y-1/2 flex-col items-center gap-2 rounded-l-sm border border-r-0 border-gold-500/35 bg-ink-950/95 py-3 text-gold-400 transition-all hover:border-gold-500 hover:bg-gold-500/10 hover:text-gold-300"
       >
-        <MessageSquareText className="h-4 w-4" />
+        <MessageSquareText className="h-3.5 w-3.5" />
         <span
-          className="text-[11px] tracking-[0.35em]"
+          className="font-kai text-xs font-bold leading-none tracking-[0.2em]"
           style={{ writingMode: "vertical-rl" }}
         >
-          AI 问盘
+          问玄
         </span>
-        <span className="hud-dot" />
+        <span className="h-1.5 w-1.5 rounded-full bg-gold-400" />
       </button>
     );
   }
 
   return (
-    <aside className="anim-fade-left fixed inset-0 z-50 flex flex-col bg-ink-950 lg:static lg:z-auto lg:h-auto lg:w-[360px] lg:shrink-0 lg:border-l lg:border-gold-500/15 lg:bg-ink-900/40">
-      {/* 头部 */}
-      <div className="flex shrink-0 items-center justify-between border-b border-gold-500/15 px-3 py-2.5">
+    <aside className="anim-fade-left fixed inset-0 z-50 flex flex-col bg-ink-950 lg:static lg:z-auto lg:h-auto lg:w-[360px] lg:shrink-0 lg:border-l lg:border-gold-500/20 lg:bg-ink-900/40">
+      <div className="flex shrink-0 items-center justify-between border-b border-gold-500/20 px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles className="h-4 w-4 shrink-0 text-gold-400" />
-          <span className="console-label shrink-0">AI 问盘</span>
-          <span className="hud-chip truncate" title={ctx ? `${ctx.topic}${ctx.question ? ` · ${ctx.question}` : ""}` : "未载入命盘"}>
-            {ctx ? `上下文：${ctx.topic}${ctx.question ? ` · ${ctx.question}` : ""}` : "未载入命盘"}
+          <span className="shrink-0 text-sm font-bold text-gold-300">AI 问盘</span>
+          <span
+            className="truncate rounded-full border border-gold-500/20 px-2 py-0.5 text-[11px] text-paper-300"
+            title={ctx ? `${ctx.topic}${ctx.question ? ` · ${ctx.question}` : ""}` : "未载入命盘"}
+          >
+            {ctx ? `上下文：${ctx.topic}` : "未载入命盘"}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
+            onClick={() => setConfigOpen(true)}
+            title="接口设置"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-paper-300 transition-colors hover:bg-ink-800 hover:text-gold-300"
+          >
+            <Settings className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={clear}
             title="清空对话"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-paper-400 transition-colors hover:bg-ink-800 hover:text-cinnabar-400"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-paper-300 transition-colors hover:bg-ink-800 hover:text-cinnabar-400"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -210,19 +234,27 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
             type="button"
             onClick={onToggle}
             title="收起"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-paper-400 transition-colors hover:bg-ink-800 hover:text-paper-100"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-paper-300 transition-colors hover:bg-ink-800 hover:text-paper-100"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* 消息列表 */}
+      {!hasModel && (
+        <div className="mx-3 mt-3 flex shrink-0 items-center justify-between gap-2 rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2 text-xs text-paper-200">
+          <span>尚未配置模型，可填写 OpenAI 兼容接口使用。</span>
+          <button type="button" onClick={() => setConfigOpen(true)} className="btn-gold shrink-0 !px-2.5 !py-1 text-xs">
+            去配置
+          </button>
+        </div>
+      )}
+
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <MessageSquareText className="h-8 w-8 text-gold-500/40" />
-            <p className="text-xs leading-relaxed text-paper-400">
+            <p className="text-xs leading-relaxed text-paper-300">
               {ctx
                 ? `已载入「${ctx.topic}」作为上下文，可直接针对命盘连续追问。`
                 : "当前未载入命盘，可先排盘再来问；也可以直接聊聊命理话题。"}
@@ -234,7 +266,7 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
                     key={q}
                     type="button"
                     onClick={() => setInput(q)}
-                    className="rounded-full border border-gold-500/25 px-3 py-1 text-[11px] text-paper-300 transition-colors hover:border-gold-500/60 hover:text-gold-300"
+                    className="rounded-full border border-gold-500/25 px-3 py-1 text-[11px] text-paper-200 transition-colors hover:border-gold-500/60 hover:text-gold-300"
                   >
                     {q}
                   </button>
@@ -255,7 +287,7 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
           ) : (
             <div
               key={i}
-              className={`mr-auto max-w-[94%] rounded-lg border border-ink-800 bg-ink-900/60 px-3 py-2 text-sm text-paper-200 ${i === messages.length - 1 ? "anim-fade-up" : ""}`}
+              className={`mr-auto max-w-[94%] rounded-lg border border-gold-500/15 bg-ink-900/60 px-3 py-2 text-sm text-paper-200 ${i === messages.length - 1 ? "anim-fade-up" : ""}`}
             >
               {m.content ? (
                 <>
@@ -277,16 +309,16 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
         )}
 
         {error && (
-          <p className="rounded-lg border border-cinnabar-500/30 bg-cinnabar-500/10 px-3 py-2 text-xs text-cinnabar-400">
-            {error}
-            <br />
-            <span className="text-paper-500">内置通道需联网；自定义服务请在右上角齿轮中检查配置。</span>
-          </p>
+          <div className="space-y-2 rounded-lg border border-cinnabar-500/30 bg-cinnabar-500/10 px-3 py-2 text-xs text-cinnabar-300">
+            <p>{error}</p>
+            <button type="button" onClick={() => setConfigOpen(true)} className="btn-ghost text-xs">
+              检查接口设置
+            </button>
+          </div>
         )}
       </div>
 
-      {/* 输入区 */}
-      <div className="shrink-0 border-t border-gold-500/15 p-3">
+      <div className="shrink-0 border-t border-gold-500/20 p-3">
         <div className="flex items-end gap-2">
           <textarea
             ref={inputRef}
@@ -314,6 +346,8 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
           )}
         </div>
       </div>
+
+      <AiConfigDialog open={configOpen} onClose={() => setConfigOpen(false)} />
     </aside>
   );
 }

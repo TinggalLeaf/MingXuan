@@ -1,7 +1,6 @@
 
 import type { IztroAstrolabe } from "mingyu-core";
 import TermTip from "@/components/common/TermTip";
-import ScanOverlay from "@/components/common/ScanOverlay";
 import { ZIWEI_STAR_EXPLAIN, explainOf } from "@/lib/explain";
 
 /** 紫微 4×4 命盘：12 宫 + 中央信息格（中央信息格在右下布局，遵循传统命盘印刷惯例：左上为命宫逆数）。 */
@@ -94,8 +93,8 @@ function PalaceCell({
 
   return (
     <div
-      className={`panel-console hud-frame anim-ink relative flex h-full min-h-[140px] flex-col p-2 ${
-        isBody ? "ring-1 ring-cinnabar-500/50" : ""
+      className={`relative flex h-full min-h-[140px] flex-col rounded-none bg-ink-900/85 p-2 ${
+        isBody ? "ring-1 ring-inset ring-cinnabar-500/65 bg-cinnabar-500/[0.05]" : ""
       }`}
       style={{ animationDelay: `${delay}ms` }}
     >
@@ -155,31 +154,31 @@ function PalaceCell({
 
 function CenterInfo({ astrolabe }: { astrolabe: IztroAstrolabe }) {
   return (
-    <div className="panel-console anim-seal flex h-full min-h-[140px] flex-col p-2 text-[11px] leading-relaxed" style={{ animationDelay: "500ms" }}>
-      <div className="console-title justify-center border-b border-gold-500/20 pb-1">
-        <span className="seq">INFO</span>
+    <div className="anim-seal flex h-full min-h-[140px] flex-col bg-ink-950/95 p-3 font-song text-[11px] leading-relaxed" style={{ animationDelay: "500ms" }}>
+      <div className="flex items-center gap-1.5 font-song font-bold text-gold-200 justify-center border-b border-gold-500/20 pb-1">
+        <span className="seal mr-1 px-1 text-[10px]">命</span>
         <span className="text-[13px] font-bold text-gold-300">命盘信息</span>
       </div>
       <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
-        <dt className="console-label">公历</dt>
+        <dt className="font-song text-xs tracking-wider">公历</dt>
         <dd className="text-paper-200">{astrolabe.solarDate}</dd>
-        <dt className="console-label">农历</dt>
+        <dt className="font-song text-xs tracking-wider">农历</dt>
         <dd className="text-paper-200">{astrolabe.lunarDate}</dd>
-        <dt className="console-label">干支</dt>
+        <dt className="font-song text-xs tracking-wider">干支</dt>
         <dd className="text-paper-200">{astrolabe.chineseDate}</dd>
-        <dt className="console-label">时辰</dt>
+        <dt className="font-song text-xs tracking-wider">时辰</dt>
         <dd className="text-paper-200">{astrolabe.time}（{astrolabe.timeRange}）</dd>
-        <dt className="console-label">命宫地支</dt>
+        <dt className="font-song text-xs tracking-wider">命宫地支</dt>
         <dd className="text-paper-200">{astrolabe.earthlyBranchOfSoulPalace}</dd>
-        <dt className="console-label">身宫地支</dt>
+        <dt className="font-song text-xs tracking-wider">身宫地支</dt>
         <dd className="text-paper-200">{astrolabe.earthlyBranchOfBodyPalace}</dd>
-        <dt className="console-label">五行局</dt>
-        <dd className="text-gold-300 font-bold console-value">{astrolabe.fiveElementsClass}</dd>
-        <dt className="console-label">命主</dt>
+        <dt className="font-song text-xs tracking-wider">五行局</dt>
+        <dd className="text-gold-300 font-bold font-song">{astrolabe.fiveElementsClass}</dd>
+        <dt className="font-song text-xs tracking-wider">命主</dt>
         <dd className="text-paper-200">{astrolabe.soul}</dd>
-        <dt className="console-label">身主</dt>
+        <dt className="font-song text-xs tracking-wider">身主</dt>
         <dd className="text-paper-200">{astrolabe.body}</dd>
-        <dt className="console-label">生肖</dt>
+        <dt className="font-song text-xs tracking-wider">生肖</dt>
         <dd className="text-paper-200">{astrolabe.zodiac}</dd>
       </dl>
     </div>
@@ -201,9 +200,8 @@ export default function ZiweiChart({ astrolabe }: ZiweiChartProps) {
   // For 紫微 traditional layout, we display palaces by index in a 4-row grid.
   return (
     <div className="space-y-3">
-      <div className="hud-frame relative rounded-xl">
-        <ScanOverlay />
-        <div className="grid grid-cols-4 gap-2">
+      <div className="relative rounded-none border-2 border-gold-500/40 bg-ink-950 p-1 outline outline-1 outline-offset-4 outline-gold-500/20">
+        <div className="grid grid-cols-4 gap-px bg-gold-500/20">
         {palaces[5] && <PalaceCell palace={palaces[5]} isBody={palaces[5].isBodyPalace} delay={0} />}
         {palaces[6] && <PalaceCell palace={palaces[6]} isBody={palaces[6].isBodyPalace} delay={70} />}
         {palaces[7] && <PalaceCell palace={palaces[7]} isBody={palaces[7].isBodyPalace} delay={140} />}
@@ -228,7 +226,7 @@ export default function ZiweiChart({ astrolabe }: ZiweiChartProps) {
       <p className="text-center text-[10px] text-paper-500">
         宫位顺序：命宫 → 兄弟 → 夫妻 → 子女 → 财帛 → 疾厄 → 迁移 → 交友 → 官禄 → 田宅 → 福德 → 父母
         <span className="mx-1">·</span>
-        紫色边框 = 身宫
+        朱框标记 = 身宫
       </p>
       {/* SLOT_ORDER referenced for potential future layout variants */}
       <span hidden>{SLOT_ORDER.join(",")}</span>

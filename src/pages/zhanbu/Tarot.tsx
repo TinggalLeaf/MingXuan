@@ -1,5 +1,6 @@
 import Title from "@/components/Title";
 import { useEffect, useState } from "react";
+import { triggerCultureFx } from "@/lib/culture-fx";
 import {
   drawTarotSpread,
   tarotSpreads,
@@ -53,6 +54,10 @@ function TarotClient() {
     try {
       const d = drawTarotSpread(spread);
       setDrawSeq((s) => s + 1);
+      triggerCultureFx("stars", {
+        text: d.cards[0]?.name ?? "星象启示",
+        subtitle: `${tarotSpreads[spread].name} · 星月启示`,
+      });
       setData(d);
       try {
         setEvidence(analyzeTarotEvidence(d));
@@ -72,8 +77,8 @@ function TarotClient() {
     <>
       <OracleHeader
         title="塔罗牌"
-        subtitle="韦特体系。Fisher-Yates 洗牌后依牌位顺序抽顶牌，正逆位由独立随机数确定。牌阵、正逆位、牌序、元素互参与主题聚合皆为事实陈述，不作吉凶结论。"
-        source="Rider-Waite-Smith · A. E. Waite《The Pictorial Key to the Tarot》"
+        subtitle="韦特体系。古法洗牌切牌后依牌位顺序抽顶牌，正逆位由随机定之。牌阵、正逆位、牌序、元素互参与主题聚合皆为事实陈述，不作吉凶结论。"
+        source="莱德·韦特体系 · 阿瑟·爱德华·韦特《塔罗图解钥》"
         tags={[
           "单牌",
           "三牌",
@@ -86,14 +91,15 @@ function TarotClient() {
           "年度牌阵",
           "决策牌阵",
         ]}
-        moduleName="TAROT"
+        kicker="星月奥秘 · 韦特塔罗"
+        sealText="星"
       />
 
-      <section className="anim-fade-up panel-console hud-frame mx-auto mt-2 max-w-5xl px-5 py-4 sm:px-6" style={{ animationDelay: "180ms" }}>
-        <div className="console-label mb-3">MINGXUAN // DRAW PARAMS</div>
+      <section className="anim-fade-up panel-console mx-auto mt-2 max-w-5xl px-5 py-4 sm:px-6" style={{ animationDelay: "180ms" }}>
+        <div className="font-song text-xs tracking-wider mb-3"><span className="text-cinnabar-400">◆</span> 择阵问卜</div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex-1">
-            <span className="console-label mb-1 block">牌阵</span>
+            <span className="font-song text-xs tracking-wider mb-1 block">牌阵</span>
             <select
               className="input-xuan w-full"
               value={spread}
@@ -107,7 +113,7 @@ function TarotClient() {
             </select>
           </label>
           <label className="flex-1">
-            <span className="console-label mb-1 block">问题（选填）</span>
+            <span className="font-song text-xs tracking-wider mb-1 block">问题（选填）</span>
             <input
               className="input-xuan w-full"
               value={question}
@@ -121,7 +127,7 @@ function TarotClient() {
             disabled={loading}
             onClick={onSubmit}
           >
-            {loading ? "抽牌中…" : "抽牌"}
+            {loading ? "洗牌抽牌中…" : "抽牌问星"}
           </button>
         </div>
       </section>
@@ -141,7 +147,7 @@ function TarotClient() {
             tone="gold"
           >
             <p className="mb-2">
-              <span className="hud-chip">{spreadMeta.name}</span>
+              <span className="inline-flex items-center gap-1 rounded-sm border border-gold-500/30 bg-gold-500/10 px-2 py-0.5 text-xs text-gold-300">{spreadMeta.name}</span>
             </p>
             <p className="text-sm text-paper-300">{spreadMeta.description}</p>
           </Section>
@@ -161,10 +167,10 @@ function TarotClient() {
                 return (
                   <div
                     key={`${drawSeq}-${i}`}
-                    className={`anim-fade-down hud-frame flex flex-col items-center rounded-lg border bg-ink-900/30 p-3 ${tone}`}
+                    className={`anim-fade-down  flex flex-col items-center rounded-lg border bg-ink-900/30 p-3 ${tone}`}
                     style={{ animationDelay: `${i * 150}ms` }}
                   >
-                    <span className="console-label">
+                    <span className="font-song text-xs tracking-wider">
                       {c.position}
                     </span>
                     {/* 翻转动画放外层容器，逆位 rotate-180 放内层，避免 transform 冲突 */}
@@ -173,14 +179,31 @@ function TarotClient() {
                       style={flipped ? { animationDelay: `${i * 150}ms` } : undefined}
                     >
                       <div
-                        className={`my-2 flex h-28 w-20 items-center justify-center rounded border border-current bg-ink-950/60 text-center text-sm font-bold leading-tight ${tone} ${
+                        className={`my-2 flex h-36 w-24 items-center justify-center rounded-sm border-2 border-gold-500/60 bg-[#13101c] p-1 shadow-[0_6px_20px_rgba(0,0,0,0.45)] outline outline-1 outline-offset-[-4px] outline-gold-500/30 ${
                           flipped && reversed ? "rotate-180" : ""
                         }`}
                       >
                         {flipped ? (
-                          <TermTip term={c.name} text={explainOf(TAROT_EXPLAIN, c.name)} />
+                          <div className="flex h-full w-full flex-col items-center justify-between border border-gold-500/30 bg-gradient-to-b from-[#1d1829] to-[#121019] py-1.5">
+                            <span className="text-[10px] text-gold-400">✦ ☾ ✦</span>
+                            <TermTip
+                              term={c.name}
+                              text={explainOf(TAROT_EXPLAIN, c.name)}
+                              className="font-kai text-xs font-bold leading-snug text-gold-200"
+                            />
+                            <span className={`text-xs ${tone.split(" ")[0]}`}>{reversed ? "逆" : "正"}</span>
+                          </div>
                         ) : (
-                          <span className="text-2xl text-gold-500/50">✦</span>
+                          <div className="relative flex h-full w-full items-center justify-center border border-gold-500/35 bg-[radial-gradient(circle_at_center,rgba(201,164,92,0.16),transparent_70%)]">
+                            <svg viewBox="0 0 60 90" className="h-full w-full text-gold-400/75" aria-hidden>
+                              <circle cx="30" cy="45" r="20" fill="none" stroke="currentColor" strokeWidth="0.8" />
+                              <circle cx="30" cy="45" r="14" fill="none" stroke="currentColor" strokeWidth="0.5" strokeDasharray="2 2" />
+                              <polygon points="30,20 35,40 55,45 35,50 30,70 25,50 5,45 25,40" fill="none" stroke="currentColor" strokeWidth="0.8" />
+                              <circle cx="30" cy="45" r="4" fill="currentColor" opacity="0.7" />
+                              <text x="30" y="12" textAnchor="middle" fill="currentColor" fontSize="8">☾</text>
+                              <text x="30" y="83" textAnchor="middle" fill="currentColor" fontSize="8">☽</text>
+                            </svg>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -230,7 +253,7 @@ function TarotClient() {
                 </div>
                 {evidence.recurringThemes && evidence.recurringThemes.length > 0 && (
                   <p className="mt-3 text-xs text-paper-300">
-                    <span className="console-label">重复主题：</span><span className="text-gold-300">{evidence.recurringThemes.join("、")}</span>
+                    <span className="font-song text-xs tracking-wider">重复主题：</span><span className="text-gold-300">{evidence.recurringThemes.join("、")}</span>
                   </p>
                 )}
               </Section>
@@ -312,7 +335,7 @@ const RELATION_LABEL: Record<string, string> = {
 function Stat({ label, value, delay = 0 }: { label: string; value: number; delay?: number }) {
   return (
     <div className="anim-pop rounded border border-gold-500/15 bg-ink-900/30 p-3 text-center" style={{ animationDelay: `${delay}ms` }}>
-      <p className="console-label">{label}</p>
+      <p className="font-song text-xs tracking-wider">{label}</p>
       <p className="mt-1 text-2xl font-bold text-gold-300">{value}</p>
     </div>
   );

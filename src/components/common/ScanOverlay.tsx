@@ -1,11 +1,10 @@
 /**
- * hud-scan 扫描线的覆盖层版本。
+ * 极淡泥金流光覆盖层（替代旧扫描线）。
  *
- * 直接使用 .hud-scan 会给容器加 overflow:hidden，会裁剪容器内的
- * TermTip 气泡、ECharts tooltip 等悬浮元素；因此把扫描线单独放在
- * 一个 pointer-events-none 的绝对定位覆盖层里，视觉效果相同但不裁剪内容。
+ * 单独放在 pointer-events-none 的绝对定位覆盖层里，避免在父容器加 overflow:hidden
+ * 而裁剪 TermTip 气泡、ECharts tooltip 等悬浮元素。
  *
- * 用法：父容器加 `relative`（可叠加 hud-frame），然后把 <ScanOverlay /> 放在首位。
+ * 用法：父容器加 `relative`（可叠加 hud-frame 铜护角），然后把 <ScanOverlay /> 放在首位。
  */
 export default function ScanOverlay() {
   return (

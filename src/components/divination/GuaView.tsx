@@ -62,25 +62,25 @@ export default function GuaLines({
             <div className="flex flex-1 items-center gap-1">
               {yao === "yang" ? (
                 <div
-                  className="hex-line h-2 flex-1 rounded-sm"
+                  className="hex-line h-2.5 flex-1 rounded-[1px]"
                   style={{ backgroundColor: highlightColor, animationDelay: lineDelay }}
                 />
               ) : (
                 <>
                   <div
-                    className="hex-line h-2 flex-1 rounded-sm"
+                    className="hex-line h-2.5 flex-1 rounded-[1px]"
                     style={{ backgroundColor: highlightColor, animationDelay: lineDelay }}
                   />
                   <div className="w-2" />
                   <div
-                    className="hex-line h-2 flex-1 rounded-sm"
+                    className="hex-line h-2.5 flex-1 rounded-[1px]"
                     style={{ backgroundColor: highlightColor, animationDelay: lineDelay }}
                   />
                 </>
               )}
             </div>
             {!compact && (
-              <span className="console-value w-3 text-right text-[10px]">{realPos}</span>
+              <span className="w-4 font-kai text-xs text-paper-400">{["初", "二", "三", "四", "五", "上"][realPos - 1]}</span>
             )}
           </div>
         );

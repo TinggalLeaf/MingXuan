@@ -1,5 +1,7 @@
 import Title from "@/components/Title";
 import { useState } from "react";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { toCnNum } from "@/components/classical/Ornament";
 import { generateTaiyi, type TaiyiResult } from "mingyu-core/taiyi";
 import OracleHeader, { OracleDisclaimer } from "@/components/oracle/OracleHeader";
 import ActionBar from "@/components/oracle/ActionBar";
@@ -29,6 +31,10 @@ function TaiyiClient() {
     try {
       const r = generateTaiyi({ year, scope });
       setResult(r);
+      triggerCultureFx("stars", {
+        text: "太乙神数",
+        subtitle: `${r.yinYang}${toCnNum(r.bureau)}局 · 太乙临${r.taiyiPosition}`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "排盘失败");
     } finally {
@@ -43,7 +49,8 @@ function TaiyiClient() {
         subtitle="以《太乙统宗》积年法起卦，列太乙、文昌、始击、计神四目与主客定算于十六神盘，按积年定位审视世运走向。"
         source="《太乙统宗》七十二局立成"
         tags={["年计", "月计", "日计", "时计", "十六神", "主客定算"]}
-        moduleName="TAIYI"
+        kicker="太乙神数 · 三式之首"
+        sealText="乙"
       />
 
       <ActionBar
@@ -52,6 +59,7 @@ function TaiyiClient() {
         onSubmit={onSubmit}
         loading={loading}
         submitLabel="起太乙盘"
+        loadingLabel="排演星垣中…"
         extra={
           <div className="flex items-center gap-2 text-sm text-paper-300">
             <span className="shrink-0">级别</span>
@@ -113,7 +121,7 @@ function TaiyiClient() {
           </Section>
 
           <Section seq="03" title="十六神落宫" subtitle="按地支宫位索引" tone="paper" revealDelay={160}>
-            <div className="hud-frame relative grid grid-cols-2 gap-2 rounded-lg p-2 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="relative grid grid-cols-2 gap-2 rounded-sm border border-gold-500/25 bg-ink-950/50 p-3 sm:grid-cols-3 lg:grid-cols-4">
               {result.sixteenGods.map((g, i) => {
                 const isCore =
                   g.branch === result.taiyiPosition ||
@@ -131,7 +139,7 @@ function TaiyiClient() {
                     } ${isTaiyi ? "anim-glow" : ""}`}
                     style={{ animationDelay: `${i * 35}ms` }}
                   >
-                    <span className="console-value">
+                    <span className="font-song">
                       {g.branch}
                     </span>
                     <span

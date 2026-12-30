@@ -34,21 +34,21 @@ export default function ParticipantFields({
   return (
     <div className="rounded-lg border border-gold-500/15 bg-ink-900/60 p-3">
       <div className="mb-2 flex items-center justify-between">
-        <h5 className="console-title text-xs">
-          <span className="seq">{String(index + 1).padStart(2, "0")}</span>参与人
+        <h5 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-xs">
+          <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">{String(index + 1).padStart(2, "0")}</span>参与人
         </h5>
         <button
           type="button"
           onClick={onRemove}
-          className="console-label text-paper-400 hover:text-cinnabar-400"
+          className="font-song text-xs tracking-wider text-paper-400 hover:text-cinnabar-400"
         >
-          移除 · REMOVE
+          移除
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
-          <span className="console-label mb-0.5 block">NAME · 姓名</span>
+          <span className="font-song text-xs tracking-wider mb-0.5 block">姓名</span>
           <input
             className="input-xuan w-full text-sm"
             value={participant.name}
@@ -57,7 +57,7 @@ export default function ParticipantFields({
           />
         </label>
         <label className="block">
-          <span className="console-label mb-0.5 block">GENDER · 性别</span>
+          <span className="font-song text-xs tracking-wider mb-0.5 block">性别</span>
           <select
             className="input-xuan w-full text-sm"
             value={participant.gender}
@@ -73,7 +73,7 @@ export default function ParticipantFields({
 
       <div className="mt-2 grid grid-cols-4 gap-2">
         <label className="block">
-          <span className="console-label mb-0.5 block">YEAR · 年</span>
+          <span className="font-song text-xs tracking-wider mb-0.5 block">年</span>
           <select
             className="input-xuan w-full text-sm"
             value={participant.year}
@@ -88,7 +88,7 @@ export default function ParticipantFields({
           </select>
         </label>
         <label className="block">
-          <span className="console-label mb-0.5 block">MON · 月</span>
+          <span className="font-song text-xs tracking-wider mb-0.5 block">月</span>
           <select
             className="input-xuan w-full text-sm"
             value={participant.month}
@@ -103,7 +103,7 @@ export default function ParticipantFields({
           </select>
         </label>
         <label className="block">
-          <span className="console-label mb-0.5 block">DAY · 日</span>
+          <span className="font-song text-xs tracking-wider mb-0.5 block">日</span>
           <select
             className="input-xuan w-full text-sm"
             value={participant.day}
@@ -118,7 +118,7 @@ export default function ParticipantFields({
           </select>
         </label>
         <label className="block">
-          <span className="console-label mb-0.5 block">CAL · 历法</span>
+          <span className="font-song text-xs tracking-wider mb-0.5 block">历法</span>
           <select
             className="input-xuan w-full text-sm"
             value={participant.dateType}
@@ -134,7 +134,7 @@ export default function ParticipantFields({
 
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="block">
-          <span className="console-label mb-0.5 block">SHICHEN · 出生时辰</span>
+          <span className="font-song text-xs tracking-wider mb-0.5 block">出生时辰</span>
           <select
             className="input-xuan w-full text-sm"
             value={participant.timeIndex}

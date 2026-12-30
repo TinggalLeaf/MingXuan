@@ -1,7 +1,6 @@
 
 import { direction } from "mingyu-core";
 import type { XuanKongPalace, XuanKongResult, XuanKongCombination } from "mingyu-core/xuankong";
-import ScanOverlay from "@/components/common/ScanOverlay";
 
 /**
  * 后天洛书九宫顺序（巽 - 离 - 坤 / 震 - 中 - 兑 / 艮 - 坎 - 乾）
@@ -57,8 +56,8 @@ export default function XuanKongGrid({ xk }: { xk: XuanKongResult | null }) {
   if (!xk) {
     return (
       <div className="panel-console p-5 sm:p-6">
-        <h3 className="console-title mb-3 text-base">
-          <span className="seq">02</span>玄空飞星
+        <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>玄空飞星
         </h3>
         <p className="text-sm text-paper-400">
           需补充坐山、朝向与建造/起运年份，方可排玄空飞星盘。
@@ -74,44 +73,43 @@ export default function XuanKongGrid({ xk }: { xk: XuanKongResult | null }) {
   const wangStar = xk.period.yunStar;
 
   return (
-    <div className="panel-console hud-frame space-y-5 p-5 sm:p-6">
+    <div className="panel-console space-y-5 p-5 sm:p-6">
       <header className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <h3 className="console-title text-base">
-          <span className="seq">02</span>玄空飞星
+        <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>玄空飞星
         </h3>
         <span className="seal anim-seal text-xs">{xk.formation}</span>
       </header>
 
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <div>
-          <dt className="console-label">元运</dt>
+          <dt className="font-song text-xs tracking-wider">元运</dt>
           <dd className="mt-0.5 text-base font-bold text-paper-50">
             {xk.period.yuan} · {xk.period.yun}运
           </dd>
         </div>
         <div>
-          <dt className="console-label">当旺之星</dt>
+          <dt className="font-song text-xs tracking-wider">当旺之星</dt>
           <dd className={`mt-0.5 text-base font-bold ${wuxingClass(wangStar)}`}>
-            {starName(wangStar)}（<span className="console-value">{wangStar}</span>）
+            {starName(wangStar)}（<span className="font-song">{wangStar}</span>）
           </dd>
         </div>
         <div>
-          <dt className="console-label">坐山 / 朝向</dt>
+          <dt className="font-song text-xs tracking-wider">坐山 / 朝向</dt>
           <dd className="mt-0.5 text-base text-paper-50">
             {xk.sitMountain} → {xk.facingMountain}
           </dd>
         </div>
         <div>
-          <dt className="console-label">运盘区间</dt>
-          <dd className="mt-0.5 console-value text-base text-paper-200">
+          <dt className="font-song text-xs tracking-wider">运盘区间</dt>
+          <dd className="mt-0.5 font-song text-base text-paper-200">
             {xk.period.startYear}–{xk.period.endYear}
           </dd>
         </div>
       </dl>
 
       <div className="mx-auto max-w-md">
-        <div className="hud-frame hud-scan relative grid grid-cols-3 gap-1.5 rounded-lg border border-gold-500/20 bg-ink-950/60 p-2">
-          <ScanOverlay />
+        <div className="relative grid grid-cols-3 gap-1.5 rounded-lg border border-gold-500/20 bg-ink-950/60 p-2">
           {PALACE_GRID.flatMap((row, ri) =>
             row.map((gongNum, ci) => {
               const palace = palaceByNumber(xk.palaces, gongNum);
@@ -132,7 +130,7 @@ export default function XuanKongGrid({ xk }: { xk: XuanKongResult | null }) {
                     <div className="anim-glow pointer-events-none absolute inset-0 rounded-md" />
                   )}
                   <div className="flex items-center justify-between text-[10px] text-paper-400">
-                    <span className="console-label">{gongNum === 5 ? "中" : `${palace?.name ?? gongNum}`}</span>
+                    <span className="font-song text-xs tracking-wider">{gongNum === 5 ? "中" : `${palace?.name ?? gongNum}`}</span>
                     <span>{palace?.direction ?? ""}</span>
                   </div>
                   <div className="flex flex-col items-center justify-center gap-0.5">
@@ -158,8 +156,8 @@ export default function XuanKongGrid({ xk }: { xk: XuanKongResult | null }) {
                     )}
                   </div>
                   <div className="flex items-center justify-center text-[10px] text-paper-400">
-                    <span className="console-label mr-1">运</span>
-                    <span className="console-value">{isCenter ? "—" : palace ? palace.yunStar : "—"}</span>
+                    <span className="font-song text-xs tracking-wider mr-1">运</span>
+                    <span className="font-song">{isCenter ? "—" : palace ? palace.yunStar : "—"}</span>
                   </div>
                 </div>
               );
@@ -172,8 +170,8 @@ export default function XuanKongGrid({ xk }: { xk: XuanKongResult | null }) {
       </div>
 
       <section>
-        <h4 className="console-title mb-2 text-sm">
-          <span className="seq">03</span>格局组合
+        <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>格局组合
         </h4>
         {combos.length === 0 ? (
           <p className="text-xs text-paper-400">本局未触发特殊格局。</p>
@@ -198,7 +196,7 @@ export default function XuanKongGrid({ xk }: { xk: XuanKongResult | null }) {
       </section>
 
       <section className="rounded-lg border border-gold-500/15 bg-ink-900/60 p-3 text-xs leading-relaxed text-paper-300">
-        <h5 className="console-label mb-1 text-gold-300">当旺解读</h5>
+        <h5 className="font-song text-xs tracking-wider mb-1 text-gold-300">当旺解读</h5>
         <p>
           本宅坐 <span className="font-bold text-paper-50">{xk.sitMountain}</span>，朝{" "}
           <span className="font-bold text-paper-50">{xk.facingMountain}</span>，入
@@ -207,7 +205,7 @@ export default function XuanKongGrid({ xk }: { xk: XuanKongResult | null }) {
           。格局「{xk.formation}」{wang ? "，山向皆旺，最为可贵" : "，需视各宫组合细辨"}。
         </p>
         <p className="mt-1 text-paper-400">
-          <span className="console-value">{auspiciousCount}</span> 处吉格 · <span className="console-value">{inauspiciousCount}</span> 处凶格 · 到山到向需配合元运使用，不可孤立判断。
+          <span className="font-song">{auspiciousCount}</span> 处吉格 · <span className="font-song">{inauspiciousCount}</span> 处凶格 · 到山到向需配合元运使用，不可孤立判断。
         </p>
       </section>
     </div>

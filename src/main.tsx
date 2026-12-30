@@ -4,12 +4,11 @@ import App from "./App";
 import "./index.css";
 import { initProfilesStore } from "@/lib/profiles";
 import { initSettings } from "@/lib/settings";
-import { initDreamDb } from "@/lib/dream";
 
-// 应用启动：先加载本地设置（主题/字体等立即生效），再加载命盘存档与梦境资料库
+// 应用启动：先同步应用本地缓存设置避免闪烁，后台完成磁盘 KV 水合与档案合并；
+// 周公解梦典籍库改为进入解梦功能时按需懒加载，不拖累首屏启动。
 initSettings();
-initProfilesStore();
-initDreamDb();
+void initProfilesStore().catch(() => {});
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

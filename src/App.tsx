@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { HashRouter, Route, Routes } from "react-router-dom";
 import ConsoleShell from "@/components/layout/ConsoleShell";
 import Home from "@/pages/Home";
@@ -20,12 +21,14 @@ import Huangji from "@/pages/zhanbu/Huangji";
 import Wuyun from "@/pages/zhanbu/Wuyun";
 import Tarot from "@/pages/zhanbu/Tarot";
 import Lingqian from "@/pages/zhanbu/Lingqian";
-import Dream from "@/pages/Dream";
 import Settings from "@/pages/settings";
 import Naming from "@/pages/Naming";
 import Updater from "@/components/updater/Updater";
 import ToastHost from "@/components/common/ToastHost";
 import PromptHost from "@/components/common/PromptHost";
+import CultureEffectsHost from "@/components/effects/CultureEffectsHost";
+
+const Dream = lazy(() => import("@/pages/Dream"));
 
 export default function App() {
   return (
@@ -33,6 +36,8 @@ export default function App() {
       <Updater />
       <ToastHost />
       <PromptHost />
+      <CultureEffectsHost />
+      <Suspense fallback={<div className="p-16 text-center font-song tracking-widest text-paper-400">展卷载入梦典…</div>}>
       <Routes>
         <Route element={<ConsoleShell />}>
           <Route path="/" element={<Home />} />
@@ -61,6 +66,7 @@ export default function App() {
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>
+      </Suspense>
     </HashRouter>
   );
 }

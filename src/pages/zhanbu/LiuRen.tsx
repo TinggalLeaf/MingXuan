@@ -1,6 +1,8 @@
 import Title from "@/components/Title";
 import { useState } from "react";
-import { Sparkles, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader } from "@/components/classical/Ornament";
 import { generateLiuren } from "mingyu-core/divination/liuren";
 import type { LiurenData } from "mingyu-core";
 
@@ -9,7 +11,6 @@ import ResultCard from "@/components/divination/ResultCard";
 import ErrorBox from "@/components/divination/ErrorBox";
 import Disclaimer from "@/components/divination/Disclaimer";
 import WuxingChar from "@/components/divination/WuxingChar";
-import CharsRise from "@/components/motion/CharsRise";
 import AiInterpret from "@/components/ai/AiInterpret";
 import TermTip from "@/components/common/TermTip";
 import { LIUREN_EXPLAIN, explainOf } from "@/lib/explain-divination";
@@ -47,6 +48,10 @@ function LiuRenClient() {
       const date = buildDate(customDate);
       const result = generateLiuren(date);
       setData(result);
+      triggerCultureFx("bagua", {
+        text: result.guaTi?.[0] ?? "大六壬",
+        subtitle: `月将${result.monthLeader} · ${result.transmissionPattern || result.transmissionRule || "四课三传"}`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "起课失败，请重试");
       setData(null);
@@ -63,18 +68,13 @@ function LiuRenClient() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-12 sm:px-6">
-      <header className="mb-2 pt-12 text-center">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // LIUREN
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-bold text-gold-300">
-          <CharsRise text="大六壬" step={130} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-center text-sm text-paper-400">
-          月将贵人 · 四课三传 · 十二天将
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="大六壬"
+        kicker="三式之冠 · 天地盘局"
+        sealText="壬"
+        subtitle="月将贵人 · 四课三传 · 十二天将"
+        tags={["月将加时", "四课三传", "十二天将"]}
+      />
 
       <QuestionInput
         question={question}
@@ -90,8 +90,8 @@ function LiuRenClient() {
           onClick={onDivine}
           disabled={busy}
         >
-          <Sparkles className="h-4 w-4" />
-          {busy ? "起课中…" : data ? "重新起课" : "起课"}
+          <span aria-hidden className="font-song text-base leading-none">☵</span>
+          {busy ? "布盘起课中…" : data ? "重新起课" : "月将起课"}
         </button>
         {data && (
           <button type="button" className="btn-ghost text-sm" onClick={onReset}>
@@ -219,7 +219,7 @@ function LiuRenResult({
           {data.threeTransmissions.map((t, ti) => (
             <div
               key={t.stage}
-              className={`anim-fade-up hud-frame rounded-lg border p-3 ${
+              className={`anim-fade-up  rounded-lg border p-3 ${
                 t.stage === "初传"
                   ? "border-gold-500/40 bg-gold-500/5"
                   : t.stage === "中传"
@@ -264,7 +264,7 @@ function LiuRenResult({
 
       {/* 天盘 / 地盘 */}
       <ResultCard title="天盘地盘" subtitle="地盘十二支固定；天盘每宫加月将顺布">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-sm border-2 border-gold-500/30 bg-ink-950/60 p-2 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
           <table className="min-w-full text-xs">
             <thead className="text-paper-400">
               <tr>

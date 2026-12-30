@@ -1,12 +1,24 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deleteProfile,
+  flushProfiles,
   importProfiles,
+  initProfilesStore,
   loadProfiles,
   profileSummary,
   saveProfile,
 } from "./profiles";
 import type { SavedProfile } from "./profiles";
+import { flushStorage } from "./storage";
+
+const envState = vi.hoisted(() => ({ isTauri: false }));
+const invokeMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/env", () => ({
+  get isTauri() {
+    return envState.isTauri;
+  },
+}));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 function makeEntry(label: string) {
   return {
@@ -24,10 +36,17 @@ function makeEntry(label: string) {
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await flushStorage().catch(() => {});
+  envState.isTauri = false;
+  invokeMock.mockReset();
+  invokeMock.mockResolvedValue("[]");
   localStorage.clear();
-  // profiles.ts 有模块级缓存，用 importProfiles 重置为空列表
   importProfiles([]);
+});
+
+afterEach(() => {
+  envState.isTauri = false;
 });
 
 describe("saveProfile / loadProfiles / deleteProfile", () => {
@@ -85,6 +104,39 @@ describe("importProfiles", () => {
 
   it("非数组输入抛错", () => {
     expect(() => importProfiles({ a: 1 })).toThrow("格式不正确");
+  });
+});
+
+describe("initProfilesStore 合并迁移", () => {
+  it("Tauri 下按 id 合并本地、KV 磁盘与旧 profiles.json，不丢本地新增且保留较新版本", async () => {
+    const sharedProfile = makeEntry("共享").profile;
+    const localOnly = saveProfile(makeEntry("本地独有"));
+    importProfiles([
+      { ...localOnly, label: "本地新版", updatedAt: 200, createdAt: 100 },
+    ]);
+    const kvList = [
+      { id: localOnly.id, label: "磁盘旧版", relation: "本人", profile: sharedProfile, createdAt: 100, updatedAt: 150 },
+      { id: "p_kv", label: "KV 独有", relation: "家人", profile: sharedProfile, createdAt: 10, updatedAt: 10 },
+    ];
+    const legacyList = [
+      { id: "p_legacy", label: "旧文件独有", relation: "朋友", profile: sharedProfile, createdAt: 20 },
+    ];
+    envState.isTauri = true;
+    invokeMock.mockImplementation((cmd: string) => {
+      if (cmd === "kv_load_all") return Promise.resolve([["mingxuan.profiles", JSON.stringify(kvList)]]);
+      if (cmd === "kv_read") return Promise.resolve(JSON.stringify(kvList));
+      if (cmd === "read_profiles") return Promise.resolve(JSON.stringify(legacyList));
+      return Promise.resolve(undefined);
+    });
+
+    await initProfilesStore();
+    await flushProfiles();
+    const list = loadProfiles();
+    expect(list.find((p) => p.id === localOnly.id)?.label).toBe("本地新版");
+    expect(list.find((p) => p.id === "p_kv")?.label).toBe("KV 独有");
+    expect(list.find((p) => p.id === "p_legacy")?.label).toBe("旧文件独有");
+    expect(invokeMock).toHaveBeenCalledWith("write_profiles", expect.objectContaining({ json: expect.any(String) }));
+    expect(invokeMock).toHaveBeenCalledWith("kv_write", expect.objectContaining({ key: "mingxuan.profiles" }));
   });
 });
 

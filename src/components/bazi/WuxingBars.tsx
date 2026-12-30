@@ -53,8 +53,8 @@ export default function WuxingBars({ chart }: WuxingBarsProps) {
 
   return (
     <section className="panel-console p-4 sm:p-6">
-      <h2 className="console-title mb-4 text-base">
-        <span className="seq">02</span>五行能量
+      <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-4 text-base">
+        <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>五行能量
       </h2>
 
       <div className="space-y-3">
@@ -74,7 +74,7 @@ export default function WuxingBars({ chart }: WuxingBarsProps) {
               >
                 {wx}
               </span>
-              <div className="relative h-5 flex-1 overflow-hidden rounded-full border border-gold-500/20 bg-ink-900/60">
+              <div className="relative h-4 flex-1 overflow-hidden rounded-sm border border-gold-500/20 bg-ink-900/60">
                 <div
                   className={`absolute inset-y-0 left-0 ${bgClass} opacity-80 transition-[width] duration-700 ease-out`}
                   style={{
@@ -89,7 +89,7 @@ export default function WuxingBars({ chart }: WuxingBarsProps) {
                 )}
               </div>
               <span className="w-24 shrink-0 text-right text-[11px] text-paper-300">
-                <span className="console-value">{pct}%</span> {isMissing && <span className="text-cinnabar-400">· 缺</span>}
+                <span className="font-song">{pct}%</span> {isMissing && <span className="text-cinnabar-400">· 缺</span>}
                 {!isMissing && isDominant && <span className="text-gold-400">· 旺</span>}
                 {present.size > 0 && !isMissing && !isDominant && <span className="text-paper-500">· 平</span>}
               </span>
@@ -100,23 +100,23 @@ export default function WuxingBars({ chart }: WuxingBarsProps) {
 
       <div className="mt-4 grid grid-cols-2 gap-3 text-[11px] text-paper-400 sm:grid-cols-4">
         <div className="anim-fade-up rounded border border-gold-500/15 bg-ink-900/30 p-2 text-center" style={{ animationDelay: "500ms" }}>
-          <div className="console-label">五行缺失</div>
+          <div className="font-song text-xs tracking-wider">五行缺失</div>
           <div className="mt-1 text-cinnabar-400">
             {missing.size > 0 ? Array.from(missing).join(" ") : "无"}
           </div>
         </div>
         <div className="anim-fade-up rounded border border-gold-500/15 bg-ink-900/30 p-2 text-center" style={{ animationDelay: "580ms" }}>
-          <div className="console-label">月令司权</div>
-          <div className="mt-1 console-value text-gold-300">{commander ?? chart.monthCommander ?? "—"}</div>
+          <div className="font-song text-xs tracking-wider">月令司权</div>
+          <div className="mt-1 font-song text-gold-300">{commander ?? chart.monthCommander ?? "—"}</div>
         </div>
         <div className="anim-fade-up rounded border border-gold-500/15 bg-ink-900/30 p-2 text-center" style={{ animationDelay: "660ms" }}>
-          <div className="console-label">主导五行</div>
+          <div className="font-song text-xs tracking-wider">主导五行</div>
           <div className="mt-1 text-gold-300">
             {dominant.length > 0 ? dominant.join(" ") : "—"}
           </div>
         </div>
         <div className="anim-fade-up rounded border border-gold-500/15 bg-ink-900/30 p-2 text-center" style={{ animationDelay: "740ms" }}>
-          <div className="console-label">判定依据</div>
+          <div className="font-song text-xs tracking-wider">判定依据</div>
           <div className="mt-1 text-paper-300">
             {(chart.wuxingStrength?.ruleBasis ?? []).slice(0, 2).join(" · ") || "—"}
           </div>

@@ -38,8 +38,8 @@ export default function LuckTimeline({ chart, currentAge }: LuckTimelineProps) {
   if (cycles.length === 0) {
     return (
       <section className="panel-console p-4 sm:p-6">
-        <h2 className="console-title mb-3 text-base">
-          <span className="seq">04</span>大运流年
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其四</span>大运流年
         </h2>
         <p className="text-sm text-paper-400">当前盘无大运数据。</p>
       </section>
@@ -48,25 +48,25 @@ export default function LuckTimeline({ chart, currentAge }: LuckTimelineProps) {
 
   return (
     <section className="panel-console p-4 sm:p-6">
-      <h2 className="console-title mb-3 text-base">
-        <span className="seq">04</span>大运流年
+      <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-base">
+        <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其四</span>大运流年
       </h2>
 
       <div className="mb-3 grid grid-cols-2 gap-3 text-[11px] text-paper-400 sm:grid-cols-4">
         <div>
-          <div className="console-label">起运</div>
-          <div className="mt-0.5 console-value text-paper-200">{chart.luckInfo.startInfo || "—"}</div>
+          <div className="font-song text-xs tracking-wider">起运</div>
+          <div className="mt-0.5 font-song text-paper-200">{chart.luckInfo.startInfo || "—"}</div>
         </div>
         <div>
-          <div className="console-label">交运</div>
-          <div className="mt-0.5 console-value text-paper-200">{chart.luckInfo.handoverInfo || "—"}</div>
+          <div className="font-song text-xs tracking-wider">交运</div>
+          <div className="mt-0.5 font-song text-paper-200">{chart.luckInfo.handoverInfo || "—"}</div>
         </div>
         <div>
-          <div className="console-label">大运数</div>
-          <div className="mt-0.5 console-value text-paper-200">{cycles.length} 步</div>
+          <div className="font-song text-xs tracking-wider">大运数</div>
+          <div className="mt-0.5 font-song text-paper-200">{cycles.length} 步</div>
         </div>
         <div>
-          <div className="console-label">高亮</div>
+          <div className="font-song text-xs tracking-wider">高亮</div>
           <div className="mt-0.5 text-gold-300">
             {currentIdx >= 0 ? `第 ${currentIdx + 1} 步` : "需当前年龄"}
           </div>
@@ -90,8 +90,8 @@ export default function LuckTimeline({ chart, currentAge }: LuckTimelineProps) {
                 style={{ animationDelay: `${Math.min(i * 90, 540)}ms` }}
               >
                 <div className="flex items-center justify-between text-[10px] text-paper-500">
-                  <span className="console-label">第 {String(i + 1).padStart(2, "0")} 步</span>
-                  {isCurrent && <span className="console-value rounded bg-gold-500/80 px-1 text-[9px] font-bold text-ink-950">当前</span>}
+                  <span className="font-song text-xs tracking-wider">第 {String(i + 1).padStart(2, "0")} 步</span>
+                  {isCurrent && <span className="font-song rounded bg-gold-500/80 px-1 text-[9px] font-bold text-ink-950">当前</span>}
                 </div>
 
                 <div className="mt-1 flex items-center justify-center gap-1">
@@ -104,7 +104,7 @@ export default function LuckTimeline({ chart, currentAge }: LuckTimelineProps) {
                 </div>
 
                 <div className="mt-1 text-center text-[11px] text-paper-300">
-                  <span className="console-value">{c.age}</span>–<span className="console-value">{c.age + 9}</span> 岁
+                  <span className="font-song">{c.age}</span>–<span className="font-song">{c.age + 9}</span> 岁
                 </div>
                 <div className="text-center text-[10px] text-paper-500">
                   {c.year}–{c.year + 9}

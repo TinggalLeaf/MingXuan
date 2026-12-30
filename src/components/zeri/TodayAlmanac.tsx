@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { SolarDay } from "tyme4ts";
+import { YiJiScroll, SealStamp } from "@/components/classical/Ornament";
 
 export interface TodayAlmanacProps {
   date: string; // YYYY-MM-DD
@@ -17,10 +18,6 @@ function parseISODate(s: string): [number, number, number] | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!m) return null;
   return [Number(m[1]), Number(m[2]), Number(m[3])];
-}
-
-function chipColor(_thing: string): string {
-  return "border-gold-500/30 text-gold-300 bg-gold-500/5";
 }
 
 /**
@@ -87,47 +84,49 @@ export default function TodayAlmanac({ date }: TodayAlmanacProps) {
 
   if (!data) {
     return (
-      <div className="panel-console p-5 sm:p-6">
-        <p className="text-sm text-paper-400">请输入合法公历日期（YYYY-MM-DD）。</p>
+      <div className="card-xuan rounded-sm p-5 sm:p-6">
+        <p className="text-sm text-paper-400">请输入合法的公历日期。</p>
       </div>
     );
   }
 
   return (
-    <div key={date} className="panel-console hud-frame anim-unroll space-y-5 p-5 sm:p-6">
-      <header className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+    <div key={date} className="anim-unroll relative rounded-sm border-2 border-cinnabar-500/35 bg-gradient-to-b from-[#211712] to-ink-900 p-5 outline outline-1 outline-offset-[-6px] outline-cinnabar-500/20 sm:p-6">
+      <header className="mb-5 flex items-center justify-between border-b-2 border-cinnabar-500/40 pb-4">
         <div>
-          <h3 className="text-2xl font-bold text-paper-50">{data.solarName}</h3>
-          <p className="mt-1 text-xs text-paper-400">
-            <span className="console-label mr-1">WEEK</span>{data.week}
-            <span className="console-label ml-2 mr-1">TERM</span>{data.solarTerm}
-            <span className="console-label ml-2 mr-1">PHASE</span>{data.phaseName}
+          <div className="font-song text-xs tracking-[0.3em] text-cinnabar-400">钦天监通书 · 老黄历</div>
+          <h3 className="mt-1 font-song text-3xl font-black tracking-widest text-gold-200">{data.solarName}</h3>
+          <p className="mt-1 font-song text-xs text-paper-300">
+            {data.week} · {data.solarTerm} · {data.phaseName}
           </p>
         </div>
-        <span className="seal anim-seal inline-block text-xs">{data.ganzhiYear} 年</span>
+        <div className="flex flex-col items-center gap-2">
+          <SealStamp size="lg" className="anim-seal">{data.ganzhiDay.slice(0, 1)}</SealStamp>
+          <span className="font-kai text-xs text-gold-300">{data.ganzhiYear}年</span>
+        </div>
       </header>
 
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <div>
-          <dt className="console-label">LUNAR · 农历</dt>
+          <dt className="font-song text-xs tracking-wider">农历</dt>
           <dd className="mt-0.5 text-base text-paper-100">
             {data.lunarMonthInChinese}月{data.lunarDayInChinese}
           </dd>
         </div>
         <div>
-          <dt className="console-label">GANZHI · 干支</dt>
+          <dt className="font-song text-xs tracking-wider">干支</dt>
           <dd className="mt-0.5 text-base text-paper-100">
             {data.ganzhiYear} {data.ganzhiMonth} {data.ganzhiDay}
           </dd>
         </div>
         <div>
-          <dt className="console-label">建除十二神</dt>
+          <dt className="font-song text-xs tracking-wider">建除十二神</dt>
           <dd className="mt-0.5 text-base text-gold-300">
             {data.dayOfficer} · {data.twelveStar}
           </dd>
         </div>
         <div>
-          <dt className="console-label">NINE STAR · 九星</dt>
+          <dt className="font-song text-xs tracking-wider">九星</dt>
           <dd className={`mt-0.5 text-base ${ELEMENT_COLOR[data.nineStarElement] ?? "text-paper-100"}`}>
             {data.nineStarName}
             <span className="ml-1 text-[11px] text-paper-400">（{data.nineStarElement}）</span>
@@ -136,89 +135,54 @@ export default function TodayAlmanac({ date }: TodayAlmanacProps) {
       </dl>
 
       {data.festivalName && (
-        <p className="rounded-md border border-cinnabar-500/30 bg-cinnabar-500/5 px-3 py-2 text-xs text-cinnabar-400">
-          <span className="console-label mr-2 text-cinnabar-400">FESTIVAL · 节日</span>
+        <p className="rounded-sm border border-cinnabar-500/30 bg-cinnabar-500/5 px-3 py-2 text-xs text-cinnabar-400">
+          <span className="font-song text-xs tracking-wider mr-2 text-cinnabar-400">节日</span>
           {data.festivalName}
         </p>
       )}
       {data.legalName && (
-        <p className="rounded-md border border-gold-500/30 bg-gold-500/5 px-3 py-2 text-xs text-gold-300">
-          <span className="console-label mr-2 text-gold-300">HOLIDAY · 法定假日</span>
+        <p className="rounded-sm border border-gold-500/30 bg-gold-500/5 px-3 py-2 text-xs text-gold-300">
+          <span className="font-song text-xs tracking-wider mr-2 text-gold-300">法定假日</span>
           {data.legalName}
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-md border border-jade-400/25 bg-jade-500/5 p-3">
-          <h5 className="console-label text-jade-400">宜 · RECOMMEND</h5>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {data.recommendNames.length > 0 ? (
-              data.recommendNames.map((t, i) => (
-                <li
-                  key={i}
-                  className={`rounded border px-2 py-0.5 text-[11px] ${chipColor(t)}`}
-                >
-                  {t}
-                </li>
-              ))
-            ) : (
-              <li className="text-xs text-paper-500">—</li>
-            )}
-          </ul>
-        </div>
-        <div className="rounded-md border border-cinnabar-500/25 bg-cinnabar-500/5 p-3">
-          <h5 className="console-label text-cinnabar-400">忌 · AVOID</h5>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {data.avoidNames.length > 0 ? (
-              data.avoidNames.map((t, i) => (
-                <li
-                  key={i}
-                  className="rounded border px-2 py-0.5 text-[11px] border-cinnabar-500/30 bg-cinnabar-500/5 text-cinnabar-400"
-                >
-                  {t}
-                </li>
-              ))
-            ) : (
-              <li className="text-xs text-paper-500">—</li>
-            )}
-          </ul>
-        </div>
-      </div>
+      <YiJiScroll yi={data.recommendNames} ji={data.avoidNames} />
 
       <section>
-        <h4 className="console-title mb-2 text-sm">
-          <span className="seq">01</span>神煞 / 胎神 / 彭祖百忌
+        <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其一</span>神煞 / 胎神 / 彭祖百忌
         </h4>
         <ul className="space-y-1 text-xs text-paper-200">
           <li>
-            <span className="console-label mr-2">神煞</span>
+            <span className="font-song text-xs tracking-wider mr-2">神煞</span>
             {data.godNames.length > 0 ? data.godNames.join(" · ") : "—"}
           </li>
           <li>
-            <span className="console-label mr-2">胎神</span>
+            <span className="font-song text-xs tracking-wider mr-2">胎神</span>
             {data.fetalName}
           </li>
           <li>
-            <span className="console-label mr-2">日干支（彭祖百忌基）</span>
+            <span className="font-song text-xs tracking-wider mr-2">日干支（彭祖百忌基）</span>
             {data.pengZuText}
           </li>
         </ul>
       </section>
 
       <section>
-        <h4 className="console-title mb-2 text-sm">
-          <span className="seq">02</span>十二时辰吉凶
+        <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>十二时辰吉凶
         </h4>
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {data.hours.map((h, idx) => (
             <div
               key={idx}
-              className="anim-fade-up rounded-md border border-ink-600 bg-ink-900/60 px-2 py-1.5 text-[11px]"
+              className="anim-fade-up rounded-sm border border-ink-600 bg-ink-900/60 px-2 py-1.5 text-[11px]"
               style={{ animationDelay: `${idx * 45}ms` }}
             >
               <div className="flex items-baseline justify-between">
                 <span className="font-bold text-paper-100">{h.name} 时</span>
-                <span className="console-label text-paper-400">{h.twelveStar}</span>
+                <span className="font-song text-xs tracking-wider text-paper-400">{h.twelveStar}</span>
               </div>
               <p className="mt-0.5 text-jade-400">
                 {h.recommends.length > 0 ? `宜 ${h.recommends.join(" ")}` : ""}

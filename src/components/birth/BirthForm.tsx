@@ -192,15 +192,15 @@ export default function BirthForm({
   const years = Array.from({ length: 201 }, (_, i) => currentYear - 100 + i);
 
   return (
-    <form onSubmit={handleSubmit} className="panel-console hud-frame space-y-4 p-5 sm:p-6">
+    <form onSubmit={handleSubmit} className="card-xuan space-y-4 rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15 sm:p-6">
       {title && (
         <div className="text-center">
-          <div className="console-label mb-2 flex items-center justify-center gap-2">
-            <span className="hud-dot" />
-            MINGXUAN // BIRTH PROFILE
+          <div className="font-song text-xs tracking-wider mb-2 flex items-center justify-center gap-2">
+            <span className="inline-block h-1.5 w-1.5 rotate-45 bg-cinnabar-400/85" />
+            生辰档案 · 四柱之根
           </div>
-          <h3 className="console-title justify-center text-center text-lg">
-            <span className="seq">INPUT</span>
+          <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 justify-center text-center text-lg">
+            <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">问命</span>
             {title}
           </h3>
         </div>
@@ -209,10 +209,10 @@ export default function BirthForm({
       {/* 命盘存档：快捷载入 */}
       {saved.length > 0 && (
         <div className="rounded-lg border border-gold-500/15 bg-ink-900/40 p-3">
-          <div className="console-label mb-2">已存命盘 · 快捷载入</div>
+          <div className="font-song text-xs tracking-wider mb-2">已存命盘 · 快捷载入</div>
           <div className="flex flex-wrap gap-2">
             {saved.map((s) => (
-              <span key={s.id} className="group inline-flex items-center gap-1 rounded-full border border-gold-500/25 bg-ink-800/60 py-1 pl-3 pr-1.5 text-xs text-paper-200 transition-colors hover:border-gold-500/50">
+              <span key={s.id} className="group inline-flex items-center gap-1 rounded-sm border border-gold-500/25 bg-ink-800/60 py-1 pl-3 pr-1.5 text-xs text-paper-200 transition-colors hover:border-gold-500/50">
                 <button
                   type="button"
                   onClick={() => applySaved(s)}
@@ -238,7 +238,7 @@ export default function BirthForm({
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <label className="col-span-2 block">
-          <span className="console-label mb-1 block">NAME · 姓名（选填）</span>
+          <span className="font-song text-xs tracking-wider mb-1 block">姓名（选填）</span>
           <input
             className="input-xuan w-full"
             value={name}
@@ -247,7 +247,7 @@ export default function BirthForm({
           />
         </label>
         <label className="block">
-          <span className="console-label mb-1 block">GENDER · 性别</span>
+          <span className="font-song text-xs tracking-wider mb-1 block">性别 · 乾坤</span>
           <select
             className="input-xuan w-full"
             value={gender}
@@ -258,7 +258,7 @@ export default function BirthForm({
           </select>
         </label>
         <label className="block">
-          <span className="console-label mb-1 block">CAL · 历法</span>
+          <span className="font-song text-xs tracking-wider mb-1 block">历法</span>
           <select
             className="input-xuan w-full"
             value={calendarType}
@@ -272,7 +272,7 @@ export default function BirthForm({
 
       <div className="grid grid-cols-3 gap-3">
         <label className="block">
-          <span className="console-label mb-1 block">YEAR · 年</span>
+          <span className="font-song text-xs tracking-wider mb-1 block">生年</span>
           <select
             className="input-xuan w-full"
             value={year}
@@ -284,7 +284,7 @@ export default function BirthForm({
           </select>
         </label>
         <label className="block">
-          <span className="console-label mb-1 block">MON · 月</span>
+          <span className="font-song text-xs tracking-wider mb-1 block">生月</span>
           <select
             className="input-xuan w-full"
             value={month}
@@ -296,7 +296,7 @@ export default function BirthForm({
           </select>
         </label>
         <label className="block">
-          <span className="console-label mb-1 block">DAY · 日</span>
+          <span className="font-song text-xs tracking-wider mb-1 block">生日</span>
           <select
             className="input-xuan w-full"
             value={day}
@@ -323,7 +323,7 @@ export default function BirthForm({
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="console-label mb-1 block">MODE · 时间方式</span>
+          <span className="font-song text-xs tracking-wider mb-1 block">记时方式</span>
           <select
             className="input-xuan w-full"
             value={timeMode}
@@ -335,7 +335,7 @@ export default function BirthForm({
         </label>
         {timeMode === "shichen" ? (
           <label className="block">
-            <span className="console-label mb-1 block">SHICHEN · 时辰</span>
+            <span className="font-song text-xs tracking-wider mb-1 block">出生时辰</span>
             <select
               className="input-xuan w-full"
               value={timeIndex}
@@ -349,7 +349,7 @@ export default function BirthForm({
         ) : (
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
-              <span className="console-label mb-1 block">HOUR · 时</span>
+              <span className="font-song text-xs tracking-wider mb-1 block">时（24小时制）</span>
               <input
                 type="number" min={0} max={23}
                 className="input-xuan w-full"
@@ -358,7 +358,7 @@ export default function BirthForm({
               />
             </label>
             <label className="block">
-              <span className="console-label mb-1 block">MIN · 分</span>
+              <span className="font-song text-xs tracking-wider mb-1 block">分</span>
               <input
                 type="number" min={0} max={59}
                 className="input-xuan w-full"
@@ -384,7 +384,7 @@ export default function BirthForm({
         {useTrueSolarTime && (
           <>
             <label className="block">
-              <span className="console-label mb-1 block">LOCATION · 出生地点（搜索后自动填经纬度）</span>
+              <span className="font-song text-xs tracking-wider mb-1 block">出生地点（检索后自动填入经纬度）</span>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-paper-500" />
                 <input
@@ -412,7 +412,7 @@ export default function BirthForm({
                         className="flex w-full items-start justify-between gap-3 border-b border-ink-700/60 px-3 py-2 text-left text-xs hover:bg-ink-800/80 last:border-b-0"
                       >
                         <span className="min-w-0 flex-1 truncate text-paper-100">{r.name}</span>
-                        <span className="shrink-0 font-mono text-paper-400">
+                        <span className="shrink-0 tabular-nums text-paper-400">
                           {r.longitude.toFixed(4)}, {r.latitude.toFixed(4)}
                           <span className="ml-1 text-[10px] text-gold-400">{r.source}</span>
                         </span>
@@ -429,18 +429,18 @@ export default function BirthForm({
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="console-label mb-1 block">LON · 经度（°E）</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">经度（东经 °E）</span>
                 <input
-                  className="input-xuan w-full font-mono text-sm"
+                  className="input-xuan w-full tabular-nums text-sm"
                   value={longitude}
                   onChange={(e) => setLongitude(e.target.value)}
                   placeholder="116.40"
                 />
               </label>
               <label className="block">
-                <span className="console-label mb-1 block">LAT · 纬度（°N）</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">纬度（北纬 °N）</span>
                 <input
-                  className="input-xuan w-full font-mono text-sm"
+                  className="input-xuan w-full tabular-nums text-sm"
                   value={latitude}
                   onChange={(e) => setLatitude(e.target.value)}
                   placeholder="39.90"
@@ -453,14 +453,14 @@ export default function BirthForm({
 
       {error && (
         <p className="rounded-lg border border-cinnabar-500/40 bg-cinnabar-500/10 px-3 py-2 text-sm text-cinnabar-400">
-          <span className="console-label mr-2 text-cinnabar-400">ERR</span>
+          <span className="font-song text-xs tracking-wider mr-2 text-cinnabar-400">讹</span>
           {error}
         </p>
       )}
 
       <div className="flex gap-2">
-        <button type="submit" className="btn-gold flex-1" disabled={loading}>
-          {loading ? "排盘中…" : submitLabel}
+        <button type="submit" className="btn-gold flex-1 rounded-sm" disabled={loading}>
+          {loading ? "排盘推演中…" : submitLabel}
         </button>
         <button
           type="button"
@@ -474,7 +474,7 @@ export default function BirthForm({
 
       {showSave && (
         <div className="anim-fade-up flex items-center gap-2 rounded-lg border border-gold-500/20 bg-ink-900/50 p-3">
-          <span className="console-label text-paper-400">RELATION · 关系</span>
+          <span className="font-song text-xs tracking-wider text-paper-400">关系</span>
           <select
             className="input-xuan !py-1.5 text-sm"
             value={saveRelation}

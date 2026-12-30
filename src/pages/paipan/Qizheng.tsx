@@ -5,7 +5,8 @@ import type { QizhengResult } from "mingyu-core/qizheng";
 import { birthProfileToQizhengInput } from "mingyu-core";
 import { generateQizheng } from "mingyu-core/qizheng";
 import BirthForm from "@/components/birth/BirthForm";
-import CharsRise from "@/components/motion/CharsRise";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
 import Reveal from "@/components/motion/Reveal";
 import LocationFields from "@/components/astrolabe/LocationFields";
 import QizhengStarTable from "@/components/qizheng/QizhengStarTable";
@@ -41,6 +42,10 @@ function QizhengClient() {
       const input = birthProfileToQizhengInput(merged);
       const data = generateQizheng(input);
       setResult(data);
+      triggerCultureFx("stars", {
+        text: "七政四余",
+        subtitle: `命宫 ${data.mingGong} 宫 · 身宫 ${data.shenGong} 宫`,
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(`排盘失败：${msg}`);
@@ -56,18 +61,13 @@ function QizhengClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-      <header className="mb-8 text-center sm:mb-10">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // QIZHENG
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-black text-paper-50 sm:text-4xl">
-          <CharsRise text="七政四余" step={140} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-paper-300 sm:text-base">
-          七政（日月五星）四余（紫炁月孛罗睺计都）· 二十八宿 · 十二宫
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="七政四余"
+        kicker="果老星宗 · 十一曜躔度"
+        sealText="曜"
+        subtitle="七政（日月五星）四余（紫炁月孛罗睺计都）· 二十八宿 · 十二宫"
+        tags={["十一星曜", "二十八宿", "星命合参"]}
+      />
 
       {!result && (
         <div className="mx-auto max-w-2xl space-y-4">
@@ -92,7 +92,7 @@ function QizhengClient() {
 
       {result && (
         <div className="anim-fade-up space-y-6">
-          <div className="console-label">MINGXUAN // QIZHENG · RESULT</div>
+          <CloudDivider label="星命十二宫" glyph="☽" />
           <Reveal variant="up">
             <QizhengContext
               ctx={result.calculationContext}

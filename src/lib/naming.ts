@@ -12,6 +12,7 @@
  */
 
 import strokeData from "./naming-data/unihan-strokes.json";
+import { isTauri } from "./env";
 
 // ===== 笔画查询（本地 Unihan 数据） =====
 
@@ -154,21 +155,74 @@ function mapSource(s: string): SourceId {
   return (map[s] ?? "common") as SourceId;
 }
 
-/** 通过 Rust 后端搜索候选名（按姓氏笔画对筛选大吉组合） */
-export async function generateNames(opts: GenerateOptions): Promise<NameCandidate[]> {
+function errText(e: unknown, fallback: string): string {
+  if (typeof e === "string" && e.trim()) return e;
+  if (e instanceof Error && e.message) return e.message;
+  const m = (e as { message?: string } | null)?.message;
+  return m || fallback;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label}超时，请稍后重试`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+export interface NamingDbStatus {
+  available: boolean;
+  indexesReady: boolean;
+  shardCount?: number;
+  message: string;
+}
+
+/** 轻量词库状态检查（只读目录与内存标记，不触发全表查询） */
+export async function checkNamingDb(): Promise<NamingDbStatus> {
+  if (!isTauri) {
+    return {
+      available: false,
+      indexesReady: false,
+      message: "当前为浏览器预览模式：三才五格可本地推算，诗词全库检索请在桌面版中使用",
+    };
+  }
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    const resp = await invoke<{ results: any[]; count: number }>("name_search", {
-      surname: opts.surname,
-      source: opts.source === "common" || opts.source === "default" ? "all" : opts.source,
-      gender: opts.gender,
-      allowGeneral: opts.allowGeneral,
-      dislike: opts.dislikeChars.join(""),
-      minStroke: opts.minStroke,
-      maxStroke: opts.maxStroke,
-      limit: opts.limit,
-    });
-    return (resp.results ?? []).map((r: any) => ({
+    const r = await withTimeout(invoke<NamingDbStatus & Record<string, unknown>>("name_db_status"), 5000, "词库状态检测");
+    const available = Boolean(r?.available);
+    const indexesReady = Boolean(r?.indexesReady);
+    const base = typeof r?.message === "string" ? r.message : "词库已就绪";
+    const msg = available && indexesReady
+      ? `典籍词库已就绪${r?.shardCount ? ` · ${r.shardCount} 个分片` : ""} · 索引加速已开启`
+      : base;
+    return { available, indexesReady, shardCount: r?.shardCount, message: msg };
+  } catch (e) {
+    return { available: false, indexesReady: false, message: `词库检测异常：${errText(e, "请稍后重试")}` };
+  }
+}
+
+/** 通过 Rust 后端搜索候选名（后台线程 + 笔画索引查询，不卡主线程） */
+export async function generateNames(opts: GenerateOptions): Promise<NameCandidate[]> {
+  if (!isTauri) return [];
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const resp = await withTimeout(
+      invoke<{ results: any[]; count: number }>("name_search", {
+        surname: opts.surname,
+        source: opts.source === "common" || opts.source === "default" ? "all" : opts.source,
+        gender: opts.gender,
+        allowGeneral: opts.allowGeneral,
+        dislike: opts.dislikeChars.join(""),
+        minStroke: opts.minStroke,
+        maxStroke: opts.maxStroke,
+        limit: opts.limit,
+      }),
+      30000,
+      "起名检索",
+    );
+    return (resp?.results ?? []).map((r: any) => ({
       fullName: r.full_name,
       firstName: r.first_name,
       gender: r.gender ?? "",
@@ -181,31 +235,35 @@ export async function generateNames(opts: GenerateOptions): Promise<NameCandidat
       sentence: r.sentence ?? "",
     }));
   } catch (e) {
-    console.warn("name_search 失败（需在 Tauri 桌面端运行）：", e);
-    return [];
+    throw new Error(errText(e, "起名检索失败"));
   }
 }
 
 /** 通过 Rust 后端查 3 字名 + 三才五格 + 出处 */
 export async function lookupName(name: string): Promise<WugeResult> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  const r = await invoke<any>("name_lookup", { name });
-  return {
-    name: r.name,
-    strokes: r.strokes,
-    tian: { value: r.tian, kind: r.tian_kind },
-    ren: { value: r.ren, kind: r.ren_kind },
-    di: { value: r.di, kind: r.di_kind },
-    zong: { value: r.zong, kind: r.zong_kind },
-    wai: { value: r.wai, kind: r.wai_kind },
-    sancai: r.sancai,
-    sancaiKind: r.sancai_kind,
-    validGender: r.valid_gender ?? null,
-    resources: (r.resources ?? []).map((x: any) => ({
-      source_type: x.source_type,
-      title: x.title,
-      author: x.author,
-      sentence: x.sentence,
-    })),
-  };
+  if (!isTauri) throw new Error("当前环境未启用桌面词库");
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const r = await withTimeout(invoke<any>("name_lookup", { name }), 15000, "姓名查询");
+    return {
+      name: r.name,
+      strokes: r.strokes,
+      tian: { value: r.tian, kind: r.tian_kind },
+      ren: { value: r.ren, kind: r.ren_kind },
+      di: { value: r.di, kind: r.di_kind },
+      zong: { value: r.zong, kind: r.zong_kind },
+      wai: { value: r.wai, kind: r.wai_kind },
+      sancai: r.sancai,
+      sancaiKind: r.sancai_kind,
+      validGender: r.valid_gender ?? null,
+      resources: (r.resources ?? []).map((x: any) => ({
+        source_type: x.source_type,
+        title: x.title,
+        author: x.author,
+        sentence: x.sentence,
+      })),
+    };
+  } catch (e) {
+    throw new Error(errText(e, "姓名查询失败"));
+  }
 }

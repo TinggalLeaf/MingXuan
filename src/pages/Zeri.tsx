@@ -11,6 +11,8 @@ import { useEffect, useMemo, useState } from "react";
 import { SolarDay } from "tyme4ts";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { openPrintWindow } from "@/lib/pdf";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, CloudDivider, YiJiScroll } from "@/components/classical/Ornament";
 import { filterByCategory, type HuangliDay, type HuangliHour } from "@/lib/huangli";
 
 const CATEGORIES = [
@@ -205,7 +207,20 @@ export default function Zeri() {
   const filteredYi = cat === "all" ? data.yi : filterByCategory(data.yi, cat);
   const filteredJi = cat === "all" ? data.ji : filterByCategory(data.ji, cat);
 
-  function gotoDays(n: number) { setDate(shift(date, n)); }
+  function selectAlmanacDate(next: Date) {
+    setDate(next);
+    try {
+      const base = computeBase(next);
+      triggerCultureFx("scroll", {
+        text: `${formatDate(next)} · ${base.ganzhiDay}日`,
+        subtitle: `宜：${base.recommendNames.slice(0, 4).join(" ")}`,
+      });
+    } catch {
+      // 忽略非法日期的动效提示
+    }
+  }
+
+  function gotoDays(n: number) { selectAlmanacDate(shift(date, n)); }
 
   function exportPdf() {
     const sections = [
@@ -236,43 +251,40 @@ export default function Zeri() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <header className="mb-6">
-        <div className="console-label mb-2 flex items-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // ALMANAC FULL
-        </div>
-        <h1 className="console-title text-2xl">
-          <span className="seq">SYS.04</span>黄历宜忌
-        </h1>
-        <p className="mt-2 text-sm text-paper-400">
-          实时拉取 <b className="text-gold-300">huangli123.net</b> 全字段数据；与 tyme4ts 算法交叉验证。
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="黄历宜忌"
+        kicker="老黄历 · 通书精校"
+        sealText="历"
+        subtitle="合参传统通书全量字段与本地历算，逐日核验干支、建除与神煞。"
+        tags={["通书宜忌", "彭祖百忌", "河图洛书"]}
+      />
 
-      {/* 日期导航 */}
-      <div className="card-xuan mb-5 flex flex-wrap items-center gap-3 p-4">
-        <button type="button" className="btn-ghost !px-3 !py-1.5" onClick={() => gotoDays(-1)}>
+      <div className="card-xuan mb-5 flex flex-wrap items-center gap-3 rounded-sm p-4 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
+        <button type="button" className="btn-ghost rounded-sm !px-3 !py-1.5" onClick={() => gotoDays(-1)}>
           <ChevronLeft className="h-4 w-4" />前一天
         </button>
         <div className="flex items-center gap-2">
           <input
             type="date"
             value={data.date}
-            onChange={(e) => setDate(new Date(e.target.value + "T00:00:00"))}
-            className="input-xuan"
+            onChange={(e) => {
+              const d = new Date(e.target.value + "T00:00:00");
+              if (!Number.isNaN(d.getTime())) selectAlmanacDate(d);
+            }}
+            className="input-xuan rounded-sm"
           />
-          <button type="button" className="btn-ghost !px-3 !py-1.5" onClick={() => setDate(new Date())}>
-            今天
+          <button type="button" className="btn-ghost rounded-sm !px-3 !py-1.5" onClick={() => selectAlmanacDate(new Date())}>
+            今日
           </button>
         </div>
-        <button type="button" className="btn-ghost !px-3 !py-1" onClick={() => gotoDays(1)}>
+        <button type="button" className="btn-ghost rounded-sm !px-3 !py-1" onClick={() => gotoDays(1)}>
           后一天<ChevronRight className="h-4 w-4" />
         </button>
         <div className="ml-auto flex items-center gap-2">
-          {loading && <span className="text-xs text-paper-500 anim-twinkle">实时拉取中…</span>}
-          {remote && <span className="hud-chip">已合并 huangli123.net</span>}
-          <button type="button" onClick={exportPdf} className="btn-gold !px-3 !py-1.5 text-sm">
-            <Download className="h-4 w-4" />导出 PDF
+          {loading && <span className="anim-twinkle font-song text-xs text-paper-400">翻查通书中…</span>}
+          {remote && <span className="inline-flex items-center gap-1 rounded-sm border border-gold-500/30 bg-gold-500/10 px-2 py-0.5 font-song text-xs text-gold-300">通书精校已合参</span>}
+          <button type="button" onClick={exportPdf} className="btn-gold rounded-sm !px-3 !py-1.5 text-sm">
+            <Download className="h-4 w-4" />导出通书
           </button>
         </div>
       </div>
@@ -284,7 +296,7 @@ export default function Zeri() {
             key={c.id}
             type="button"
             onClick={() => setCat(c.id)}
-            className={`rounded-full px-3 py-1 text-xs transition-all ${
+            className={`rounded-sm px-3 py-1 font-song text-xs transition-all ${
               cat === c.id
                 ? "border border-gold-500 bg-gold-500/15 text-gold-300"
                 : "border border-gold-500/20 text-paper-300 hover:border-gold-500/50 hover:text-gold-300"
@@ -295,8 +307,10 @@ export default function Zeri() {
         ))}
       </div>
 
+      <CloudDivider className="mb-6" label="通书全览" />
+
       {/* ===== 1. 基础信息 ===== */}
-      <Section title="① 基础信息">
+      <Section title="基础信息">
         <Row label="公历" value={data.solarFull} />
         <Row label="农历" value={data.lunar} />
         <Row label="干支" value={data.pillars} />
@@ -306,7 +320,7 @@ export default function Zeri() {
       </Section>
 
       {/* ===== 2. 节气与节庆 ===== */}
-      <Section title="② 节气与节庆">
+      <Section title="节气与节庆">
         <Row label="节气" value={data.solarTerm ? `${data.solarTerm.name}（${data.solarTerm.date} ${data.solarTerm.time ?? ""}）` : "—"} />
         {data.nextSolarTerm && <Row label="下一节气" value={`${data.nextSolarTerm.name}（${data.nextSolarTerm.date} ${data.nextSolarTerm.time ?? ""}）`} />}
         <Row label="月相" value={data.monthState?.phase ?? "—"} />
@@ -316,7 +330,7 @@ export default function Zeri() {
       </Section>
 
       {/* ===== 3. 建除与神煞 ===== */}
-      <Section title="③ 建除与神煞">
+      <Section title="建除与神煞">
         <Row label="建除十二神" value={`${data.dutyGod} · ${data.twelveStar}`} />
         <Row label="九星" value={`${data.nineStar.name}（${data.wuxingNumeric}）`} />
         <Row label="六耀" value={data.liuYao || "—"} />
@@ -332,7 +346,7 @@ export default function Zeri() {
       </Section>
 
       {/* ===== 4. 神位方位 ===== */}
-      <Section title="④ 神位与方位">
+      <Section title="神位与方位">
         <Row label="财神 / 喜神 / 福神" value={`${data.caiShen || "—"} / ${data.xiShen || "—"} / ${data.fuShen || "—"}`} />
         <Row label="贵神" value={`阳 ${data.guiShen?.yang ?? ""} / 阴 ${data.guiShen?.yin ?? ""}`} />
         <Row label="三煞方" value={`年 ${data.sanSha?.year ?? ""} · 月 ${data.sanSha?.month ?? ""} · 日 ${data.sanSha?.day ?? ""}`} />
@@ -341,30 +355,13 @@ export default function Zeri() {
         <Row label="今日星宿" value={`${data.starSign || "—"} · 的呼勿近：${data.riHu || "—"}`} />
       </Section>
 
-      {/* ===== 5. 宜 / 忌 ===== */}
-      <Section title="⑤ 宜 / 忌（已按主题筛选）">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-md border border-jade-400/25 bg-jade-500/5 p-3">
-            <h5 className="console-label text-jade-400">宜 · RECOMMEND</h5>
-            <ul className="mt-2 flex flex-wrap gap-1.5">
-              {filteredYi.length ? filteredYi.map((t, i) => (
-                <li key={i} className="rounded border border-jade-400/30 bg-jade-400/10 px-2 py-0.5 text-[11px] text-jade-300">{t}</li>
-              )) : <li className="text-xs text-paper-500">无</li>}
-            </ul>
-          </div>
-          <div className="rounded-md border border-cinnabar-500/25 bg-cinnabar-500/5 p-3">
-            <h5 className="console-label text-cinnabar-400">忌 · AVOID</h5>
-            <ul className="mt-2 flex flex-wrap gap-1.5">
-              {filteredJi.length ? filteredJi.map((t, i) => (
-                <li key={i} className="rounded border border-cinnabar-500/30 bg-cinnabar-500/10 px-2 py-0.5 text-[11px] text-cinnabar-400">{t}</li>
-              )) : <li className="text-xs text-paper-500">无</li>}
-            </ul>
-          </div>
-        </div>
-      </Section>
+      <section className="card-xuan mb-5 rounded-sm border-2 border-cinnabar-500/30 p-5">
+        <h2 className="mb-3 font-song text-base font-bold tracking-widest text-gold-200">宜忌通书 · 已按「{CATEGORIES.find((c) => c.id === cat)?.label}」筛选</h2>
+        <YiJiScroll yi={filteredYi} ji={filteredJi} />
+      </section>
 
       {/* ===== 6. 卦象 / 河图洛书 / 地母经 ===== */}
-      <Section title="⑥ 卦象与玄学">
+      <Section title="卦象与玄学">
         <Row label="今日卦象" value={data.gua?.name ? `${data.gua.name} · ${data.gua.description || ""}` : "—"} />
         <Row label="九宫飞星" value={data.nineStar?.description || data.nineStar?.name || "—"} />
         {data.nineStar?.poem && <Row label="飞星爻辞" value={<span className={ELEMENT_COLOR[data.wuxingNumeric] ?? ""}>{data.nineStar.poem}</span>} />}
@@ -375,10 +372,10 @@ export default function Zeri() {
       </Section>
 
       {(data.dimu?.length || data.dimuPoem?.length || data.harvestPoem?.length) ? (
-        <Section title="⑦ 地母经与丰歉歌" wide>
+        <Section title="地母经与丰歉歌" wide>
           {data.dimu && data.dimu.length > 0 && (
             <div className="mb-3">
-              <div className="console-label mb-1">地母经卜曰</div>
+              <div className="font-song text-xs tracking-wider mb-1">地母经卜曰</div>
               <div className="rounded-md border border-gold-500/15 bg-ink-900/40 p-3 text-sm leading-relaxed">
                 {data.dimu.join("； ")}
               </div>
@@ -386,7 +383,7 @@ export default function Zeri() {
           )}
           {data.dimuPoem && data.dimuPoem.length > 0 && (
             <div className="mb-3">
-              <div className="console-label mb-1">地母经诗曰</div>
+              <div className="font-song text-xs tracking-wider mb-1">地母经诗曰</div>
               <div className="rounded-md border border-gold-500/15 bg-ink-900/40 p-3 text-sm leading-relaxed">
                 {data.dimuPoem.join("； ")}
               </div>
@@ -394,7 +391,7 @@ export default function Zeri() {
           )}
           {data.harvestPoem && data.harvestPoem.length > 0 && (
             <div>
-              <div className="console-label mb-1">本月丰歉歌</div>
+              <div className="font-song text-xs tracking-wider mb-1">本月丰歉歌</div>
               <div className="rounded-md border border-gold-500/15 bg-ink-900/40 p-3 text-sm leading-relaxed">
                 {data.harvestPoem.join("； ")}
               </div>
@@ -404,7 +401,7 @@ export default function Zeri() {
       ) : null}
 
       {/* ===== 8. 十二时辰完整明细 ===== */}
-      <Section title="⑧ 十二时辰完整明细" wide>
+      <Section title="十二时辰完整明细" wide>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
@@ -428,10 +425,10 @@ export default function Zeri() {
             </thead>
             <tbody>
               {(data.hours ?? []).map((h, i) => (
-                <tr key={i} className="border-b border-ink-700/40 hover:bg-ink-900/40">
+                <tr key={i} className="border-b border-gold-500/10 hover:bg-ink-900/40">
                   <td className="px-2 py-2 font-bold text-paper-100">{h.shichen}</td>
                   <td className="px-2 py-2 text-paper-300">{h.timeRange}</td>
-                  <td className="px-2 py-2 font-mono text-paper-200">{h.ganzhi || "—"}</td>
+                  <td className="px-2 py-2 tabular-nums text-paper-200">{h.ganzhi || "—"}</td>
                   <td className="px-2 py-2 text-paper-300">{h.starGod || "—"}</td>
                   <td className="px-2 py-2 text-paper-400">{h.chong || "—"}</td>
                   <td className={`px-2 py-2 font-bold ${h.fortune === "吉" ? "text-jade-400" : h.fortune === "凶" ? "text-cinnabar-400" : "text-paper-400"}`}>{h.fortune || "—"}</td>
@@ -456,9 +453,9 @@ export default function Zeri() {
 
 function Section({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="card-xuan mb-5 p-5">
-      <h2 className="console-title mb-3 text-sm">
-        <span className="seq">·</span>{title}
+    <div className="card-xuan mb-5 rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
+      <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-sm">
+        <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">·</span>{title}
       </h2>
       <div className={wide ? "" : "grid grid-cols-1 gap-1.5 sm:grid-cols-2"}>{children}</div>
     </div>
@@ -467,8 +464,8 @@ function Section({ title, children, wide }: { title: string; children: React.Rea
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-baseline gap-3 border-b border-ink-700/30 px-1 py-1.5 text-xs">
-      <span className="console-label min-w-[80px] shrink-0">{label}</span>
+    <div className="flex items-baseline gap-3 border-b border-gold-500/10 px-1 py-1.5 text-xs">
+      <span className="font-song text-xs tracking-wider min-w-[80px] shrink-0">{label}</span>
       <span className="text-paper-200">{value || "—"}</span>
     </div>
   );

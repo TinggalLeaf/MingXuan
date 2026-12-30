@@ -12,8 +12,8 @@ import KlineChart from "@/components/kline/KlineChart";
 import DimensionsChart from "@/components/kline/DimensionsChart";
 import YearDetail from "@/components/kline/YearDetail";
 import AiInterpret from "@/components/ai/AiInterpret";
-import ScanOverlay from "@/components/common/ScanOverlay";
-import CharsRise from "@/components/motion/CharsRise";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
 import { klineConfig } from "@/lib/config";
 import { computeKLine } from "@/lib/kline/engine";
 import type { KLineEngineResult, KLinePoint } from "@/lib/kline/types";
@@ -38,6 +38,10 @@ function KlineClient() {
       const chart = calculateBaziFromBirthProfile(p);
       const r = computeKLine({ chart, years: klineConfig.years });
       setResult(r);
+      triggerCultureFx("brush", {
+        text: "百年气数",
+        subtitle: `${p.gender === "female" ? "坤造" : "乾造"} · 一生运程如江河奔流`,
+      });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(`排盘失败：${msg}`);
@@ -94,18 +98,16 @@ function KlineClient() {
   if (!result) {
     return (
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
-        <header className="mb-8 text-center sm:mb-10">
-          <div className="console-label mb-3">MINGXUAN // SYNTAX KLINE</div>
-          <h1 className="title-ornament justify-center text-3xl font-black text-paper-50 sm:text-4xl">
-            <CharsRise text="人生K线" step={140} className="text-shimmer-gold" />
-          </h1>
-          <p className="mt-3 text-sm leading-relaxed text-paper-300 sm:text-base">
-            传统八字 × 金融蜡烛图，将命主一生运势铺成 {klineConfig.years} 年 K 线图谱。
-          </p>
-        </header>
+        <ClassicalPageHeader
+          title="人生 K 线"
+          kicker="百年运程 · 江河奔流"
+          sealText="运"
+          subtitle={`传统八字大运流年，将命主一生起伏铺成 ${klineConfig.years} 年气数长卷。`}
+          tags={["百年运程", "大运流年", "六维气数"]}
+        />
         <BirthForm
           title="录入命主资料"
-          submitLabel={loading ? "排盘中…" : "生成K线"}
+          submitLabel={loading ? "推演百年气数中…" : "生成百年运程图"}
           loading={loading}
           onSubmit={handleSubmit}
         />
@@ -125,9 +127,9 @@ function KlineClient() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="console-label mb-2">MINGXUAN // SYNTAX KLINE</div>
-          <h1 className="title-ornament text-2xl font-bold text-gold-300 sm:text-3xl">
-            <span className="text-shimmer-gold">人生K线</span>
+          <div className="font-song text-xs tracking-[0.25em] text-paper-400">百年气数 · 长江大河奔流</div>
+          <h1 className="title-ornament font-song text-2xl font-bold tracking-widest text-gold-200 sm:text-3xl">
+            <span className="text-shimmer-gold">人生运程长卷</span>
           </h1>
           <p className="mt-2 text-xs text-paper-400">
             点击蜡烛查看单年详批；可滚动缩放查看局部大运。
@@ -138,9 +140,11 @@ function KlineClient() {
         </button>
       </header>
 
+      <CloudDivider label="百年运程 · 长江大河" glyph="≈" />
+
       <SummaryHeader chart={result.chart} summary={result.summary} name={profile?.name} />
 
-      <section className="panel-console hud-frame anim-unroll relative space-y-4 p-5 sm:p-6">
+      <section className="card-xuan anim-unroll relative space-y-4 rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15 sm:p-6">
         {/* 烛光氛围装饰：低透明度摇曳光晕，不干扰图表交互 */}
         <div
           aria-hidden
@@ -152,12 +156,12 @@ function KlineClient() {
           style={{ animationDelay: "1.2s" }}
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="console-title text-lg">
-            <span className="seq">01</span>百年K线图谱
+          <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-lg">
+            <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其一</span>百年气数图
           </h2>
           <div className="flex gap-2">
             {([
-              { k: "kline" as const, l: "K线图" },
+              { k: "kline" as const, l: "气数图" },
               { k: "dimensions" as const, l: "六维走势" },
             ]).map((t) => (
               <button
@@ -173,7 +177,6 @@ function KlineClient() {
         </div>
         {tab === "kline" ? (
           <div key="kline" className="anim-fade-in relative">
-            <ScanOverlay />
             <KlineChart
               data={result}
               colorMode={klineConfig.colorMode}
@@ -183,7 +186,6 @@ function KlineClient() {
           </div>
         ) : (
           <div key="dimensions" className="anim-fade-in relative">
-            <ScanOverlay />
             <DimensionsChart data={result} />
           </div>
         )}
@@ -196,7 +198,7 @@ function KlineClient() {
             <span className="inline-block h-2 w-4 rounded-sm bg-jade-500" />
             阴线（开 &gt; 收）
           </span>
-          <span className="console-label">
+          <span className="font-song text-xs tracking-wider">
             配色 / {klineConfig.colorMode === "cn" ? "中式（红涨绿跌）" : "西式（绿涨红跌）"}
           </span>
         </div>
@@ -205,17 +207,17 @@ function KlineClient() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <section className="panel-console space-y-3 p-5 sm:p-6">
-            <h2 className="console-title text-lg">
-              <span className="seq">02</span>大运分阶段
+            <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-lg">
+              <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>大运分阶段
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-gold-500/15">
-                    <th className="console-label px-2 py-2 text-left">大运</th>
-                    <th className="console-label px-2 py-2 text-left">起岁</th>
-                    <th className="console-label px-2 py-2 text-left">基线分</th>
-                    <th className="console-label px-2 py-2 text-left">覆盖年份</th>
+                    <th className="font-song text-xs tracking-wider px-2 py-2 text-left">大运</th>
+                    <th className="font-song text-xs tracking-wider px-2 py-2 text-left">起岁</th>
+                    <th className="font-song text-xs tracking-wider px-2 py-2 text-left">基线分</th>
+                    <th className="font-song text-xs tracking-wider px-2 py-2 text-left">覆盖年份</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -227,10 +229,10 @@ function KlineClient() {
                     >
                       <td className="px-2 py-2 font-bold text-gold-300">{d.ganZhi}</td>
                       <td className="px-2 py-2">
-                        <span className="console-value">{d.startAge}</span> 岁
+                        <span className="font-song">{d.startAge}</span> 岁
                       </td>
-                      <td className="console-value px-2 py-2">{d.baseline}</td>
-                      <td className="console-value px-2 py-2 text-xs">
+                      <td className="font-song px-2 py-2">{d.baseline}</td>
+                      <td className="font-song px-2 py-2 text-xs">
                         {d.startAge} – {d.endAge}
                       </td>
                     </tr>
@@ -249,8 +251,8 @@ function KlineClient() {
             />
           ) : (
             <div className="panel-console p-5 text-sm text-paper-400">
-              <h3 className="console-title text-base">
-                <span className="seq">03</span>单年详批
+              <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+                <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>单年详批
               </h3>
               <p className="mt-2">
                 点击主图中的蜡烛查看该年十神、冲合刑害、六维分与断语。

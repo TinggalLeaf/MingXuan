@@ -10,7 +10,8 @@ import type { ParticipantInput } from "@/components/zeri/ParticipantFields";
 import ParticipantFields from "@/components/zeri/ParticipantFields";
 import DayCard, { type DayStatus } from "@/components/zeri/DayCard";
 import TodayAlmanac from "@/components/zeri/TodayAlmanac";
-import CharsRise from "@/components/motion/CharsRise";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, toCnNum } from "@/components/classical/Ornament";
 import Reveal from "@/components/motion/Reveal";
 import Stagger from "@/components/motion/Stagger";
 import AiInterpret from "@/components/ai/AiInterpret";
@@ -130,6 +131,19 @@ export default function ZeriClient() {
         participants: validParticipants.map(toAlmanacInput),
       });
       setAlmanacData(data);
+      const prefCount = data.evidenceAnalysis?.preferredDates?.length ?? 0;
+      const firstDay = data.days[0];
+      if (prefCount > 0) {
+        triggerCultureFx("seal", {
+          text: "吉日",
+          subtitle: `${data.topicLabel} · 得吉日${toCnNum(prefCount)}日`,
+        });
+      } else if (firstDay) {
+        triggerCultureFx("scroll", {
+          text: `${firstDay.date} · ${firstDay.ganzhi.day}日`,
+          subtitle: `宜：${firstDay.recommends.slice(0, 4).join(" ") || "平"}`,
+        });
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(`黄历生成失败：${msg}`);
@@ -163,18 +177,13 @@ export default function ZeriClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <header className="mb-8 text-center sm:mb-10">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // ALMANAC
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-black text-paper-50 sm:text-4xl">
-          <CharsRise text="黄历择日" step={140} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-paper-300 sm:text-base">
-          吉日遴选 · 今日黄历 · 宜忌神煞 · 可用时辰
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="黄历择日"
+        kicker="钦天监通书 · 择吉避凶"
+        sealText="吉"
+        subtitle="吉日遴选 · 今日黄历 · 宜忌神煞 · 可用时辰"
+        tags={["通书宜忌", "干支神煞", "十二时辰"]}
+      />
 
       <div className="mb-6 flex flex-wrap justify-center gap-2">
         <button
@@ -196,13 +205,13 @@ export default function ZeriClient() {
       {tab === "selection" && (
         <div className="grid gap-6 lg:grid-cols-5">
           <section className="space-y-4 lg:col-span-2">
-            <div className="panel-console hud-frame space-y-4 p-5 sm:p-6">
-              <h3 className="console-title text-base">
-                <span className="seq">01</span>事项与日期
+            <div className="card-xuan rounded-sm space-y-4 p-5 sm:p-6">
+              <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+                <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其一</span>事项与日期
               </h3>
 
               <label className="block">
-                <span className="console-label mb-1 block">TOPIC · 事项类型</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">事项类型</span>
                 <select
                   className="input-xuan w-full"
                   value={topic}
@@ -218,7 +227,7 @@ export default function ZeriClient() {
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="console-label mb-1 block">START · 开始日期</span>
+                  <span className="font-song text-xs tracking-wider mb-1 block">起始日期</span>
                   <input
                     type="date"
                     className="input-xuan w-full"
@@ -237,7 +246,7 @@ export default function ZeriClient() {
                   />
                 </label>
                 <label className="block">
-                  <span className="console-label mb-1 block">END · 结束日期（≤31天）</span>
+                  <span className="font-song text-xs tracking-wider mb-1 block">截止日期（限三十一日内）</span>
                   <input
                     type="date"
                     className="input-xuan w-full"
@@ -253,21 +262,21 @@ export default function ZeriClient() {
                 onClick={handleSearch}
                 disabled={submitting}
               >
-                {submitting ? "遴选中…" : "遴选吉日"}
+                {submitting ? "翻查通书中…" : "遴选吉日"}
               </button>
 
               {error && (
                 <p className="anim-shake rounded-lg border border-cinnabar-500/40 bg-cinnabar-500/10 px-3 py-2 text-sm text-cinnabar-400">
-                  <span className="console-label mr-2 text-cinnabar-400">ERR</span>
+                  <span className="font-song text-xs tracking-wider mr-2 text-cinnabar-400">讹</span>
                   {error}
                 </p>
               )}
             </div>
 
-            <div className="panel-console space-y-3 p-5 sm:p-6">
+            <div className="card-xuan rounded-sm space-y-3 p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <h3 className="console-title text-base">
-                  <span className="seq">02</span>参与人
+                <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+                  <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>参与人
                 </h3>
                 <button
                   type="button"
@@ -297,7 +306,7 @@ export default function ZeriClient() {
 
           <section className="space-y-6 lg:col-span-3">
             {!almanacData && (
-              <div className="panel-console p-5 sm:p-6">
+              <div className="card-xuan rounded-sm p-5 sm:p-6">
                 <p className="text-sm text-paper-400">
                   选择事项、日期范围，填写参与人档案，即可生成逐日宜忌候选。
                 </p>
@@ -310,15 +319,15 @@ export default function ZeriClient() {
                 className="space-y-6"
               >
                 <header className="anim-fade-up rounded-lg border border-gold-500/20 bg-ink-900/60 p-3 text-xs text-paper-300">
-                  <span className="console-label mr-2">TOPIC</span>
+                  <span className="font-song text-xs tracking-wider mr-2">所择</span>
                   <span className="font-bold text-gold-300">{almanacData.topicLabel}</span>
-                  <span className="console-label ml-2 mr-2">RANGE</span>
+                  <span className="font-song text-xs tracking-wider ml-2 mr-2">区间</span>
                   {almanacData.startDate} → {almanacData.endDate}
-                  <span className="console-label ml-2 mr-2">DAYS</span>
-                  <span className="console-value">{String(almanacData.days.length).padStart(2, "0")}</span>
+                  <span className="font-song text-xs tracking-wider ml-2 mr-2">计日</span>
+                  <span className="font-song">{String(almanacData.days.length).padStart(2, "0")}</span>
                   {almanacData.participants.length > 0 && (
                     <>
-                      <span className="console-label ml-2 mr-2">PARTICIPANTS</span>
+                      <span className="font-song text-xs tracking-wider ml-2 mr-2">参与人</span>
                       {almanacData.participants.length} 位
                     </>
                   )}
@@ -372,9 +381,9 @@ export default function ZeriClient() {
 
       {tab === "today" && (
         <div className="space-y-4">
-          <div className="panel-console hud-frame flex flex-col gap-3 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
+          <div className="card-xuan rounded-sm flex flex-col gap-3 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
             <label className="block flex-1">
-              <span className="console-label mb-1 block">DATE · 选择公历日期</span>
+              <span className="font-song text-xs tracking-wider mb-1 block">选择公历日期</span>
               <input
                 type="date"
                 className="input-xuan w-full sm:max-w-xs"
@@ -394,7 +403,7 @@ export default function ZeriClient() {
         </div>
       )}
 
-      <p className="console-label mt-10 text-center text-paper-500">
+      <p className="font-song text-xs tracking-wider mt-10 text-center text-paper-500">
         结果仅供传统文化研究与娱乐参考
       </p>
     </div>
@@ -422,12 +431,12 @@ function GroupSection({ title, hint, tone, items, seq, delay = 0 }: GroupSection
     <Reveal variant="up" delay={delay}>
       <section className="space-y-3">
         <header className="flex items-center justify-between">
-          <h3 className={`console-title text-base ${toneMap[tone]}`}>
-            {seq && <span className="seq">{seq}</span>}
+          <h3 className={`flex items-center gap-1.5 font-song font-bold text-gold-200 text-base ${toneMap[tone]}`}>
+            {seq && <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">{seq}</span>}
             <span>{title}</span>
-            <span className="console-value ml-2 text-xs font-normal">({items.length})</span>
+            <span className="font-song ml-2 text-xs font-normal">({items.length})</span>
           </h3>
-          <span className="console-label text-paper-500">{hint}</span>
+          <span className="font-song text-xs tracking-wider text-paper-500">{hint}</span>
         </header>
         {items.length === 0 ? (
           <p className="rounded-lg border border-ink-700 bg-ink-900/40 px-4 py-3 text-xs text-paper-500">

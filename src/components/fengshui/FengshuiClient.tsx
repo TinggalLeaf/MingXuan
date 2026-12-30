@@ -1,7 +1,8 @@
 
 import { useMemo, useState } from "react";
 import BirthForm from "@/components/birth/BirthForm";
-import CharsRise from "@/components/motion/CharsRise";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader } from "@/components/classical/Ornament";
 import { bazhai, residentialFengshui, xuankong } from "mingyu-core";
 import type { BirthProfile } from "mingyu-core";
 import type { ResidentialFengshuiResult } from "mingyu-core/residential-fengshui";
@@ -66,6 +67,10 @@ export default function FengshuiClient() {
         facingMountain,
       });
       setResult(r);
+      triggerCultureFx("bagua", {
+        text: "罗盘定向",
+        subtitle: `${sitMountain}山${facingMountain}向 · ${houseYear}元运`,
+      });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(`排盘失败：${msg}`);
@@ -105,26 +110,21 @@ export default function FengshuiClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <header className="mb-8 text-center">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // FENGSHUI
-        </div>
-        <h1 className="title-ornament mb-3 justify-center text-3xl font-bold text-paper-50 sm:text-4xl">
-          <CharsRise text="住宅风水" step={140} className="text-shimmer-gold" />
-        </h1>
-        <p className="text-sm leading-relaxed text-paper-300 sm:text-base">
-          宅主命卦 · 八宅方位 · 玄空飞星 · 综合建议
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="住宅风水"
+        kicker="青乌堪舆 · 阴阳宅理"
+        sealText="宅"
+        subtitle="宅主命卦 · 八宅方位 · 玄空飞星 · 综合建议"
+        tags={["八宅命卦", "玄空飞星", "罗盘定向"]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <section className="anim-fade-up space-y-4 lg:col-span-2">
           <BirthForm title="宅主出生信息" submitLabel="保存宅主" onSubmit={handleBirth} />
 
-          <div className="panel-console hud-frame space-y-4 p-5 sm:p-6">
-            <h3 className="console-title text-base">
-              <span className="seq">01</span>房屋资料
+          <div className="panel-console space-y-4 p-5 sm:p-6">
+            <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+              <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其一</span>房屋资料
             </h3>
             <OrientationPicker
               sitMountain={sitMountain}
@@ -133,7 +133,7 @@ export default function FengshuiClient() {
               onFacingChange={setFacingMountain}
             />
             <label className="block">
-              <span className="console-label mb-1 block">YEAR · 建造 / 起运年份（定元运）</span>
+              <span className="font-song text-xs tracking-wider mb-1 block">元运年份 · 建造 / 起运之年</span>
               <select
                 className="input-xuan w-full"
                 value={houseYear}
@@ -149,7 +149,7 @@ export default function FengshuiClient() {
 
             {error && (
               <p className="rounded-lg border border-cinnabar-500/40 bg-cinnabar-500/10 px-3 py-2 text-sm text-cinnabar-400">
-                <span className="console-label mr-2 text-cinnabar-400">ERR</span>
+                <span className="font-song text-xs tracking-wider mr-2 text-cinnabar-400">讹</span>
                 {error}
               </p>
             )}
@@ -160,7 +160,7 @@ export default function FengshuiClient() {
               className="btn-gold w-full"
               disabled={submitting}
             >
-              {submitting ? "排盘中…" : "开始排盘"}
+              {submitting ? "罗盘定向中…" : "定向排宅"}
             </button>
           </div>
         </section>
@@ -173,7 +173,7 @@ export default function FengshuiClient() {
         </section>
       </div>
 
-      <p className="console-label mt-10 text-center text-paper-500">
+      <p className="font-song text-xs tracking-wider mt-10 text-center text-paper-500">
         结果仅供传统文化研究与娱乐参考。
       </p>
     </div>

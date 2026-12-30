@@ -15,6 +15,7 @@ export default function PromptHost() {
   useEffect(() => {
     function onPrompt(e: Event) {
       const detail = (e as CustomEvent<PromptRequest>).detail;
+      if (!detail || typeof detail.resolve !== "function") return;
       setValue(detail.defaultValue ?? "");
       setReq(detail);
     }
@@ -23,13 +24,11 @@ export default function PromptHost() {
   }, []);
 
   useEffect(() => {
-    if (req) {
-      // 等一帧让 input 挂载后再聚焦并全选
-      requestAnimationFrame(() => {
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      });
-    }
+    if (!req) return;
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
   }, [req]);
 
   if (!req) return null;
@@ -41,19 +40,21 @@ export default function PromptHost() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-ink-950/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[210] flex items-center justify-center bg-ink-950/75"
       onClick={() => close(null)}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={req.title}
-        className="card-xuan anim-fade-up w-[min(92vw,420px)] p-5 shadow-2xl"
+        className="card-xuan panel-console anim-fade-up hud-frame w-[min(92vw,430px)] p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-1 text-base font-bold text-gold-300">{req.title}</h2>
-        {req.message && <p className="mb-3 text-xs leading-relaxed text-paper-400">{req.message}</p>}
-        {!req.message && <div className="mb-3" />}
+        <div className="mb-4 flex items-center gap-3 border-b border-gold-500/20 pb-3">
+          <span className="seal h-9 w-9 text-base">问</span>
+          <h2 className="font-song text-lg font-bold tracking-[0.18em] text-gold-300">{req.title}</h2>
+        </div>
+        {req.message && <p className="mb-3 text-sm leading-relaxed text-paper-300">{req.message}</p>}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -62,7 +63,7 @@ export default function PromptHost() {
         >
           <input
             ref={inputRef}
-            className="input-xuan w-full"
+            className="input-xuan w-full text-base"
             value={value}
             placeholder={req.placeholder}
             onChange={(e) => setValue(e.target.value)}
@@ -70,7 +71,7 @@ export default function PromptHost() {
               if (e.key === "Escape") close(null);
             }}
           />
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-5 flex justify-end gap-3">
             <button type="button" className="btn-ghost !px-4 text-sm" onClick={() => close(null)}>
               {req.cancelLabel ?? "取消"}
             </button>

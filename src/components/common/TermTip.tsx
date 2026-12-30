@@ -56,7 +56,7 @@ export default function TermTip({ term, text, className = "", style }: TermTipPr
         }
       }}
     >
-      <span className="border-b border-dashed border-cyber-400/50 pb-px">
+      <span className="border-b border-dashed border-gold-400/50 pb-px">
         {term}
       </span>
       <span
@@ -66,9 +66,9 @@ export default function TermTip({ term, text, className = "", style }: TermTipPr
             : "invisible opacity-0 group-hover/term:visible group-hover/term:opacity-100"
         }`}
       >
-        <span className="console-label mb-1 flex items-center gap-1.5 text-cyber-300">
-          <span className="hud-dot" />
-          GLOSS · 白话 · {term}
+        <span className="mb-1 flex items-center gap-1.5 font-song text-xs tracking-wider text-gold-300">
+          <span className="seal px-1 py-0 text-[10px]">释</span>
+          <span>白话小注 · {term}</span>
         </span>
         {explanation}
         {/* 小三角 */}

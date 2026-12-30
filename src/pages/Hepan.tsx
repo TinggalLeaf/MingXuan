@@ -13,7 +13,8 @@ import { analyzeAstrolabeSynastry } from "mingyu-core/divination/astrolabe-synas
 import BirthForm from "@/components/birth/BirthForm";
 import HepanLocationFields from "@/components/hepan/LocationFields";
 import Reveal from "@/components/motion/Reveal";
-import CharsRise from "@/components/motion/CharsRise";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
 import AiInterpret from "@/components/ai/AiInterpret";
 import {
   BRANCH_SIX_CLASHES,
@@ -113,6 +114,10 @@ function HepanClient() {
         },
         compat,
       });
+      triggerCultureFx("seal", {
+        text: "合璧",
+        subtitle: `${aProfile.name || "甲"} · ${bProfile.name || "乙"} · 八字合参`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "八字合盘失败");
     } finally {
@@ -142,6 +147,10 @@ function HepanClient() {
         },
         synastry,
       });
+      triggerCultureFx("petals", {
+        text: "天作之合",
+        subtitle: `${aProfile.name || "甲"} · ${bProfile.name || "乙"} · 星盘合参`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "星盘合盘失败");
     } finally {
@@ -159,28 +168,13 @@ function HepanClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-      <header className="mb-8 text-center sm:mb-10">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // COMPATIBILITY
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-black text-paper-50 sm:text-4xl">
-          <CharsRise text="合盘" step={140} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-paper-300 sm:text-base">
-          双方八字或星盘的逐项事实比对 · 合冲刑害破 · 跨盘十神与相位 · 喜忌与落宫覆盖
-        </p>
-        <div className="anim-fade-up mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-paper-400" style={{ animationDelay: "260ms" }}>
-          <span className="console-label flex items-center gap-2">
-            <span className="hud-dot" />
-            DUAL SUBJECT SYNC
-          </span>
-          <span className="console-label flex items-center gap-2">
-            <span className="hud-dot" />
-            FACT-ONLY ENGINE
-          </span>
-        </div>
-      </header>
+      <ClassicalPageHeader
+        title="合盘参详"
+        kicker="双命合璧 · 秦晋之好"
+        sealText="合"
+        subtitle="双方八字或星盘的逐项比对 · 合冲刑害 · 十神与相位互参"
+        tags={["八字合婚", "星盘合盘", "珠联璧合"]}
+      />
 
       {/* 顶部 Tab */}
       <div className="mb-6 flex flex-wrap justify-center gap-2">
@@ -203,7 +197,7 @@ function HepanClient() {
       {/* 双人输入 */}
       <div className="mb-8 grid gap-6 md:grid-cols-2">
         <div className="anim-fade-right">
-          <div className="console-label mb-2 text-center">SUBJECT.A // 甲</div>
+          <div className="font-song text-xs tracking-wider mb-2 text-center">甲方生辰 · 其一</div>
           <p className="mb-2 text-center text-sm font-bold text-paper-100">
             <span className="seal mr-2">甲</span>
             第一位 · {aProfile?.name || "未填写"}
@@ -228,7 +222,7 @@ function HepanClient() {
         </div>
 
         <div className="anim-fade-left">
-          <div className="console-label mb-2 text-center">SUBJECT.B // 乙</div>
+          <div className="font-song text-xs tracking-wider mb-2 text-center">乙方生辰 · 其二</div>
           <p className="mb-2 text-center text-sm font-bold text-paper-100">
             <span className="seal mr-2">乙</span>
             第二位 · {bProfile?.name || "未填写"}
@@ -263,7 +257,7 @@ function HepanClient() {
               disabled={!ready || loading}
               onClick={handleBaziCompute}
             >
-              {loading ? "排盘中…" : "起八字合盘"}
+              {loading ? "合盘推演中…" : "起八字合盘"}
             </button>
           )}
           {tab === "astrolabe" && (
@@ -273,7 +267,7 @@ function HepanClient() {
               disabled={!ready || loading}
               onClick={handleAstroCompute}
             >
-              {loading ? "排盘中…" : "起星盘合盘"}
+              {loading ? "排演双盘中…" : "起星盘合盘"}
             </button>
           )}
           {(baziResult || astroResult) && (
@@ -288,13 +282,15 @@ function HepanClient() {
           </p>
         )}
         {error && (
-          <p className="rounded-lg border border-cinnabar-500/40 bg-cinnabar-500/10 px-4 py-2 text-sm text-cinnabar-400">
+          <p className="rounded-sm border border-cinnabar-500/40 bg-cinnabar-500/10 px-4 py-2 text-sm text-cinnabar-400">
             {error}
           </p>
         )}
       </div>
 
-      {/* 结果区 */}
+      {(tab === "bazi" && baziResult || tab === "astrolabe" && astroResult) ? (
+        <CloudDivider className="mb-6" label="合盘结果" />
+      ) : null}
       {tab === "bazi" && baziResult && (
         <BaziResult
           a={baziResult.bundle.a}
@@ -383,10 +379,10 @@ function PillarsSideBySide({ a, b }: { a: PersonBundle; b: PersonBundle }) {
   const aChart = a.bazi!;
   const bChart = b.bazi!;
   return (
-    <section className="panel-console hud-frame">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">01</span>四柱并排对照
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其一</span>四柱并排对照
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           天干、地支按五行着色；下行为对方干支与十神（以观察方日主为基准）。
@@ -398,7 +394,7 @@ function PillarsSideBySide({ a, b }: { a: PersonBundle; b: PersonBundle }) {
           <div className="hidden md:block" />
           <div className="grid grid-cols-4 gap-2 text-center">
             {PILLAR_KEYS.map((k) => (
-              <div key={k} className="console-label">{PILLAR_LABEL[k]}</div>
+              <div key={k} className="font-song text-xs tracking-wider">{PILLAR_LABEL[k]}</div>
             ))}
           </div>
         </div>
@@ -409,9 +405,9 @@ function PillarsSideBySide({ a, b }: { a: PersonBundle; b: PersonBundle }) {
           className="grid grid-cols-1 gap-3 md:grid-cols-[7rem_1fr]"
         >
           <div className="self-center text-center md:self-auto md:text-left">
-            <p className="console-label">SUBJ.A</p>
+            <p className="font-song text-xs tracking-wider">甲方</p>
             <p className="text-sm font-bold text-gold-300">{a.name || "甲"}</p>
-            <p className="console-value text-[11px]">{aChart.solarDate.year}-{aChart.solarDate.month}-{aChart.solarDate.day}</p>
+            <p className="font-song text-[11px]">{aChart.solarDate.year}-{aChart.solarDate.month}-{aChart.solarDate.day}</p>
           </div>
           <PillarRow chart={aChart} tenGods={aChart.tenGods} />
         </Reveal>
@@ -423,9 +419,9 @@ function PillarsSideBySide({ a, b }: { a: PersonBundle; b: PersonBundle }) {
           className="grid grid-cols-1 gap-3 md:grid-cols-[7rem_1fr]"
         >
           <div className="self-center text-center md:self-auto md:text-left">
-            <p className="console-label">SUBJ.B</p>
+            <p className="font-song text-xs tracking-wider">乙方</p>
             <p className="text-sm font-bold text-gold-300">{b.name || "乙"}</p>
-            <p className="console-value text-[11px]">{bChart.solarDate.year}-{bChart.solarDate.month}-{bChart.solarDate.day}</p>
+            <p className="font-song text-[11px]">{bChart.solarDate.year}-{bChart.solarDate.month}-{bChart.solarDate.day}</p>
           </div>
           <PillarRow chart={bChart} tenGods={bChart.tenGods} />
         </Reveal>
@@ -436,7 +432,7 @@ function PillarsSideBySide({ a, b }: { a: PersonBundle; b: PersonBundle }) {
           delay={220}
           className="grid grid-cols-1 gap-3 md:grid-cols-[7rem_1fr]"
         >
-          <div className="console-label self-center text-center md:text-left">
+          <div className="font-song text-xs tracking-wider self-center text-center md:text-left">
             藏干对照
           </div>
           <HiddenRow chart={aChart} tenGods={aChart.hiddenTenGods} />
@@ -468,7 +464,7 @@ function PillarRow({
         return (
           <div
             key={k}
-            className="rounded-lg border border-gold-500/20 bg-ink-900/40 px-2 py-3"
+            className="rounded-sm border border-gold-500/20 bg-ink-900/40 px-2 py-3"
           >
             <p className={`gz-char ${charWuXing(p.gan) ? WX_COLOR[charWuXing(p.gan)!] : ""}`}>
               {p.gan}
@@ -536,10 +532,10 @@ function DayMasterBlock({
 }) {
   const r = compat.dayMasterRelation;
   return (
-    <section className="panel-console">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">02</span>日主双向关系
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>日主双向关系
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           双方日干五行生克 + 双向十神映射。日主关系是固定分类，不证明相处质量或现实结果。
@@ -547,7 +543,7 @@ function DayMasterBlock({
       </header>
       <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 sm:p-6">
         <div>
-          <p className="console-label mb-1">
+          <p className="font-song text-xs tracking-wider mb-1">
             {aLabel} → {bLabel}
           </p>
           <p className="text-sm text-paper-100">
@@ -568,7 +564,7 @@ function DayMasterBlock({
           </p>
         </div>
         <div>
-          <p className="console-label mb-1">
+          <p className="font-song text-xs tracking-wider mb-1">
             {bLabel} → {aLabel}
           </p>
           <p className="text-sm text-paper-100">
@@ -611,10 +607,10 @@ function CrossPillarRelations({
   };
 
   return (
-    <section className="panel-console">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">03</span>跨盘柱位关系（{aLabel} ⇄ {bLabel}）
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>跨盘柱位关系（{aLabel} ⇄ {bLabel}）
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           含日支（夫妻宫）专项命中与四柱天干五合、地支六合/六冲/六害/三刑/同支等。命中即事实记录，不等于现实结果。
@@ -628,7 +624,7 @@ function CrossPillarRelations({
         {groups.spousePalace.length > 0 && (
           <div>
             <p className="mb-2 flex items-baseline gap-2">
-              <span className="console-label">SPOUSE.PALACE</span>
+              <span className="font-song text-xs tracking-wider">夫妻宫</span>
               <span className="text-xs font-bold text-cinnabar-400">
                 日支 · 夫妻宫关系（{groups.spousePalace.length} 条）
               </span>
@@ -644,7 +640,7 @@ function CrossPillarRelations({
         {groups.cross.length > 0 && (
           <div>
             <p className="mb-2 flex items-baseline gap-2">
-              <span className="console-label">OTHER.PILLARS</span>
+              <span className="font-song text-xs tracking-wider">对方四柱</span>
               <span className="text-xs text-paper-400">
                 其余柱位关系（{groups.cross.length} 条）
               </span>
@@ -676,7 +672,7 @@ function PillarRelationRow({
     r.type === "六合" || r.type === "五合候选" || r.type === "同支";
   const isNegative = r.type === "六冲" || r.type === "天干冲";
   return (
-    <li className="flex items-baseline gap-3 rounded-lg border border-gold-500/15 bg-ink-900/30 px-3 py-2 text-sm">
+    <li className="flex items-baseline gap-3 rounded-sm border border-gold-500/15 bg-ink-900/30 px-3 py-2 text-sm">
       <span
         className={`anim-pop rounded px-2 py-0.5 text-[11px] font-bold ${
           isPositive
@@ -726,10 +722,10 @@ function CrossBranchCombinations({
 }) {
   if (compat.crossBranchCombinations.length === 0) {
     return (
-      <section className="panel-console">
+      <section className="card-xuan rounded-sm">
         <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-          <h2 className="console-title text-base">
-            <span className="seq">04</span>跨盘三合/三会
+          <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+            <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其四</span>跨盘三合/三会
           </h2>
         </header>
         <p className="p-5 text-sm text-paper-500 sm:p-6">
@@ -740,10 +736,10 @@ function CrossBranchCombinations({
   }
 
   return (
-    <section className="panel-console">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">04</span>跨盘三合/三会
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其四</span>跨盘三合/三会
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           三个地支成员跨越两人命盘齐备即记录；齐备不等于成局/成化/关系稳定。
@@ -753,7 +749,7 @@ function CrossBranchCombinations({
         {compat.crossBranchCombinations.map((c) => (
           <li
             key={c.key}
-            className="rounded-lg border border-gold-500/15 bg-ink-900/30 px-3 py-2"
+            className="rounded-sm border border-gold-500/15 bg-ink-900/30 px-3 py-2"
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-bold text-gold-300">{c.name}</span>
@@ -793,10 +789,10 @@ function TenGodMappings({
   if (compat.tenGodMappings.length === 0) return null;
 
   return (
-    <section className="panel-console">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">05</span>双向十神映射（{compat.tenGodMappings.length} 条）
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其五</span>双向十神映射（{compat.tenGodMappings.length} 条）
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           对方某柱天干与地支本气相对观察方日主的十神分类。
@@ -806,7 +802,7 @@ function TenGodMappings({
         {compat.tenGodMappings.map((m) => (
           <li
             key={m.key}
-            className="rounded-lg border border-gold-500/15 bg-ink-900/30 px-3 py-2 text-xs"
+            className="rounded-sm border border-gold-500/15 bg-ink-900/30 px-3 py-2 text-xs"
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-paper-300">
@@ -851,10 +847,10 @@ function UsefulGodCoverage({
 }) {
   if (compat.usefulGodCoverage.length === 0) return null;
   return (
-    <section className="panel-console">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">06</span>喜忌五行覆盖
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其六</span>喜忌五行覆盖
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           提供方（一方命盘）是否出现受益方（另一方）既有喜用或忌神五行。仅事实。
@@ -864,7 +860,7 @@ function UsefulGodCoverage({
         {compat.usefulGodCoverage.map((c) => (
           <li
             key={c.key}
-            className="rounded-lg border border-gold-500/15 bg-ink-900/30 px-3 py-3"
+            className="rounded-sm border border-gold-500/15 bg-ink-900/30 px-3 py-3"
           >
             <p className="mb-1 text-sm font-bold text-paper-100">
               {c.provider === "person1" ? aLabel : bLabel} 提供 →
@@ -878,7 +874,7 @@ function UsefulGodCoverage({
             <div className="grid gap-2 sm:grid-cols-2">
               <div>
                 <p className="flex items-baseline gap-2">
-                  <span className="console-label">FAVORABLE</span>
+                  <span className="font-song text-xs tracking-wider">喜用五行</span>
                   <span className="text-[11px] font-bold text-jade-400">
                     喜用命中（{c.favorable.length}）
                   </span>
@@ -893,7 +889,7 @@ function UsefulGodCoverage({
               </div>
               <div>
                 <p className="flex items-baseline gap-2">
-                  <span className="console-label">UNFAVORABLE</span>
+                  <span className="font-song text-xs tracking-wider">忌避五行</span>
                   <span className="text-[11px] font-bold text-cinnabar-400">
                     忌神命中（{c.unfavorable.length}）
                   </span>
@@ -927,10 +923,10 @@ function WuxingCompare({ a, b }: { a: BaziChartResult; b: BaziChartResult }) {
   }, []);
 
   return (
-    <section className="panel-console">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">07</span>五行分布对比
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其七</span>五行分布对比
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           天干权重 2、地支 1、藏干 1。占比供相对比较，不替代五行力量打分。
@@ -942,7 +938,7 @@ function WuxingCompare({ a, b }: { a: BaziChartResult; b: BaziChartResult }) {
             <span className={`w-8 text-sm font-bold ${WX_COLOR[wx]}`}>{wx}</span>
             <div className="flex-1 space-y-1">
               <div className="flex items-center gap-2">
-                <span className="console-label w-8">甲</span>
+                <span className="font-song text-xs tracking-wider w-8">甲</span>
                 <div className="h-3 flex-1 overflow-hidden rounded bg-ink-800">
                   <div
                     className={`h-full ${WX_BG[wx]} border-r border-current transition-[width] duration-700 ease-out`}
@@ -952,10 +948,10 @@ function WuxingCompare({ a, b }: { a: BaziChartResult; b: BaziChartResult }) {
                     }}
                   />
                 </div>
-                <span className="console-value w-6 text-right text-[11px]">{ca[wx]}</span>
+                <span className="font-song w-6 text-right text-[11px]">{ca[wx]}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="console-label w-8">乙</span>
+                <span className="font-song text-xs tracking-wider w-8">乙</span>
                 <div className="h-3 flex-1 overflow-hidden rounded bg-ink-800">
                   <div
                     className={`h-full ${WX_BG[wx]} border-r border-current transition-[width] duration-700 ease-out`}
@@ -965,7 +961,7 @@ function WuxingCompare({ a, b }: { a: BaziChartResult; b: BaziChartResult }) {
                     }}
                   />
                 </div>
-                <span className="console-value w-6 text-right text-[11px]">{cb[wx]}</span>
+                <span className="font-song w-6 text-right text-[11px]">{cb[wx]}</span>
               </div>
             </div>
           </div>
@@ -992,26 +988,26 @@ function NayinCompare({
   const bZodiac = zodiacOf(b.pillars.year.zhi);
 
   return (
-    <section className="panel-console hud-frame">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">08</span>纳音年命 + 生肖
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其八</span>纳音年命 + 生肖
         </h2>
       </header>
       <div className="grid gap-3 p-5 sm:grid-cols-2 sm:p-6">
-        <div className="rounded-lg border border-gold-500/15 bg-ink-900/30 p-3">
-          <p className="console-label">{aLabel}</p>
-          <p className="mt-1 text-base font-bold console-value text-gold-300">
+        <div className="rounded-sm border border-gold-500/15 bg-ink-900/30 p-3">
+          <p className="font-song text-xs tracking-wider">{aLabel}</p>
+          <p className="mt-1 text-base font-bold font-song text-gold-300">
             {aZodiac} · {a.pillars.year.ganZhi}
           </p>
-          <p className="mt-1 text-xs text-paper-300">年命纳音：<span className="console-value">{aNayin}</span></p>
+          <p className="mt-1 text-xs text-paper-300">年命纳音：<span className="font-song">{aNayin}</span></p>
         </div>
-        <div className="rounded-lg border border-gold-500/15 bg-ink-900/30 p-3">
-          <p className="console-label">{bLabel}</p>
-          <p className="mt-1 text-base font-bold console-value text-gold-300">
+        <div className="rounded-sm border border-gold-500/15 bg-ink-900/30 p-3">
+          <p className="font-song text-xs tracking-wider">{bLabel}</p>
+          <p className="mt-1 text-base font-bold font-song text-gold-300">
             {bZodiac} · {b.pillars.year.ganZhi}
           </p>
-          <p className="mt-1 text-xs text-paper-300">年命纳音：<span className="console-value">{bNayin}</span></p>
+          <p className="mt-1 text-xs text-paper-300">年命纳音：<span className="font-song">{bNayin}</span></p>
         </div>
         <p className="col-span-2 text-[11px] text-paper-500">
           年命纳音仅记分类，生肖用于标记年支关系，不证明现实合婚结果。
@@ -1029,20 +1025,20 @@ function SummaryBlock({
   compat: ReturnType<typeof analyzeBaziCompatibility>;
 }) {
   return (
-    <section className="panel-console hud-frame anim-unroll">
+    <section className="card-xuan rounded-sm anim-unroll">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">09</span>综合评述（事实陈述）
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其九</span>综合评述 · 参合批语
         </h2>
       </header>
       <div className="space-y-4 p-5 sm:p-6">
-        <pre className="whitespace-pre-wrap rounded-lg border border-gold-500/15 bg-ink-900/40 p-4 text-sm leading-relaxed text-paper-200">
+        <div className="whitespace-pre-wrap rounded-sm border-l-2 border-cinnabar-500/50 border-y border-r border-y-gold-500/15 border-r-gold-500/15 bg-ink-900/40 p-4 font-kai text-sm leading-loose text-paper-200">
 {summary}
-        </pre>
+        </div>
 
         {compat.counterEvidence.length > 0 && (
           <div>
-            <p className="console-label mb-1">反证与覆盖</p>
+            <p className="font-song text-xs tracking-wider mb-1">反证与覆盖</p>
             <ul className="list-disc space-y-1 pl-5 text-xs text-paper-400">
               {compat.counterEvidence.map((s, i) => (
                 <li key={i}>{s}</li>
@@ -1053,7 +1049,7 @@ function SummaryBlock({
 
         {compat.limitations.length > 0 && (
           <div>
-            <p className="console-label mb-1">边界说明</p>
+            <p className="font-song text-xs tracking-wider mb-1">边界说明</p>
             <ul className="list-disc space-y-1 pl-5 text-xs text-paper-500">
               {compat.limitations.map((l, i) => (
                 <li key={i}>{l}</li>
@@ -1090,10 +1086,10 @@ function AstrolabeResult({
       <HouseOverlayTable synastry={synastry} aLabel={a.name || "甲"} bLabel={b.name || "乙"} />
       <SynastrySummary summary={summary} />
       {synastry.limitations.length > 0 && (
-        <section className="panel-console">
+        <section className="card-xuan rounded-sm">
           <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-            <h2 className="console-title text-base">
-              <span className="seq">99</span>边界说明
+            <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+              <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其九十九</span>边界说明
             </h2>
           </header>
           <ul className="list-disc space-y-1 p-5 text-xs text-paper-400 sm:p-6">
@@ -1115,10 +1111,10 @@ function ChartMeta({ a, b }: { a: PersonBundle; b: PersonBundle }) {
   const ac = a.astrolabe!;
   const bc = b.astrolabe!;
   return (
-    <section className="panel-console hud-frame">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">01</span>本命盘元信息
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其一</span>本命盘元信息
         </h2>
       </header>
       <div className="grid gap-3 p-5 sm:grid-cols-2 sm:p-6">
@@ -1139,22 +1135,22 @@ function ChartMetaRow({
   name?: string;
 }) {
   return (
-    <div className="rounded-lg border border-gold-500/15 bg-ink-900/30 p-3 text-sm">
-      <p className="console-label">
+    <div className="rounded-sm border border-gold-500/15 bg-ink-900/30 p-3 text-sm">
+      <p className="font-song text-xs tracking-wider">
         <span className="seal mr-1">{label}</span>
-        <span className="console-value">{name ?? "—"}</span>
+        <span className="font-song">{name ?? "—"}</span>
       </p>
       <p className="mt-1 text-paper-200">
         上升星座：
-        <span className="console-value text-gold-300">
+        <span className="font-song text-gold-300">
           {chart.angles?.find((a) => a.name === "上升")?.sign ?? "—"}
         </span>
       </p>
       <p className="text-paper-200">
-        日：<span className="console-value text-gold-300">{chart.planets?.find((p) => p.name === "太阳")?.sign ?? "—"}</span>
+        日：<span className="font-song text-gold-300">{chart.planets?.find((p) => p.name === "太阳")?.sign ?? "—"}</span>
       </p>
       <p className="text-paper-200">
-        月：<span className="console-value text-gold-300">{chart.planets?.find((p) => p.name === "月亮")?.sign ?? "—"}</span>
+        月：<span className="font-song text-gold-300">{chart.planets?.find((p) => p.name === "月亮")?.sign ?? "—"}</span>
       </p>
     </div>
   );
@@ -1171,10 +1167,10 @@ function AspectTable({
 }) {
   if (synastry.aspects.length === 0) {
     return (
-      <section className="panel-console">
+      <section className="card-xuan rounded-sm">
         <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-          <h2 className="console-title text-base">
-            <span className="seq">02</span>跨盘相位
+          <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+            <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>跨盘相位
           </h2>
         </header>
         <p className="p-5 text-sm text-paper-500 sm:p-6">未命中相位。</p>
@@ -1183,11 +1179,11 @@ function AspectTable({
   }
 
   return (
-    <section className="panel-console hud-frame">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">02</span>跨盘相位
-          <span className="ml-2 console-value text-xs">({synastry.aspects.length} 条)</span>
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>跨盘相位
+          <span className="ml-2 font-song text-xs">({synastry.aspects.length} 条)</span>
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           含容许度信息。命中只证明几何角距进入容许范围，不证明相处结果或事件概率。
@@ -1197,12 +1193,12 @@ function AspectTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gold-500/20 text-left text-paper-500">
-              <th className="console-label py-2 pr-2">{aLabel}</th>
-              <th className="console-label py-2 pr-2">{bLabel}</th>
-              <th className="console-label py-2 pr-2">相位</th>
-              <th className="console-label py-2 pr-2">角距</th>
-              <th className="console-label py-2 pr-2">容许度</th>
-              <th className="console-label py-2 pr-2">倾向</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2">{aLabel}</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2">{bLabel}</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2">相位</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2">角距</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2">容许度</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2">倾向</th>
             </tr>
           </thead>
           <tbody>
@@ -1215,21 +1211,21 @@ function AspectTable({
                   style={{ animationDelay: `${Math.min(i, 12) * 60}ms` }}
                 >
                   <td className="py-2 pr-2">
-                    <span className="font-mono text-xs console-value text-paper-400">{a.person1}</span>
+                    <span className="tabular-nums text-xs font-song text-paper-400">{a.person1}</span>
                     <span className="ml-1 text-paper-100">{a.point1Name}</span>
                   </td>
                   <td className="py-2 pr-2">
-                    <span className="font-mono text-xs console-value text-paper-400">{a.person2}</span>
+                    <span className="tabular-nums text-xs font-song text-paper-400">{a.person2}</span>
                     <span className="ml-1 text-paper-100">{a.point2Name}</span>
                   </td>
                   <td className="py-2 pr-2">
                     <span className="font-bold">{a.type}</span>
                     <span className="ml-1 text-paper-400">{a.symbol}</span>
                   </td>
-                  <td className="py-2 pr-2 text-xs font-mono console-value text-paper-300">
+                  <td className="py-2 pr-2 text-xs tabular-nums font-song text-paper-300">
                     {a.actualAngle.toFixed(2)}°
                   </td>
-                  <td className="py-2 pr-2 text-xs font-mono console-value text-paper-300">
+                  <td className="py-2 pr-2 text-xs tabular-nums font-song text-paper-300">
                     ±{a.allowedOrb}°（{a.closeness}）
                   </td>
                   <td className="py-2 pr-2 text-xs">{a.tendency}</td>
@@ -1254,10 +1250,10 @@ function HouseOverlayTable({
 }) {
   if (synastry.houseOverlays.length === 0) {
     return (
-      <section className="panel-console">
+      <section className="card-xuan rounded-sm">
         <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-          <h2 className="console-title text-base">
-            <span className="seq">03</span>跨盘落宫
+          <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+            <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>跨盘落宫
           </h2>
         </header>
         <p className="p-5 text-sm text-paper-500 sm:p-6">未命中落宫。</p>
@@ -1266,11 +1262,11 @@ function HouseOverlayTable({
   }
 
   return (
-    <section className="panel-console hud-frame">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">03</span>跨盘落宫
-          <span className="ml-2 console-value text-xs">({synastry.houseOverlays.length} 条)</span>
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>跨盘落宫
+          <span className="ml-2 font-song text-xs">({synastry.houseOverlays.length} 条)</span>
         </h2>
         <p className="mt-1 text-[11px] text-paper-500">
           访客计算点位于宫主本命盘的哪一宫。
@@ -1280,14 +1276,14 @@ function HouseOverlayTable({
         {synastry.houseOverlays.map((h) => (
           <div
             key={h.key}
-            className="rounded-lg border border-gold-500/15 bg-ink-900/30 px-3 py-2 text-xs"
+            className="rounded-sm border border-gold-500/15 bg-ink-900/30 px-3 py-2 text-xs"
           >
             <p className="font-bold text-paper-100">
               {h.ownerPerson === "person1" ? aLabel : bLabel}命宫 → 访客
               {h.pointName}
             </p>
             <p className="mt-1 text-paper-400">
-              访客 {h.visitor} 落在第 <span className="console-value text-gold-300">{h.house}</span> 宫
+              访客 {h.visitor} 落在第 <span className="font-song text-gold-300">{h.house}</span> 宫
               （{h.houseStart.toFixed(1)}°–{h.houseEnd.toFixed(1)}°）
             </p>
           </div>
@@ -1303,10 +1299,10 @@ function SynastrySummary({
   summary: AstrolabeSynastryData["summaryFact"];
 }) {
   return (
-    <section className="panel-console hud-frame">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">04</span>证据汇总
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其四</span>证据汇总
         </h2>
       </header>
       <div className="grid gap-3 p-5 sm:grid-cols-3 sm:p-6">
@@ -1315,22 +1311,22 @@ function SynastrySummary({
         <Stat label="匹配对" value={summary.matchedAspectCount} />
       </div>
       <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-        <p className="console-label mb-2">相位类型分布</p>
+        <p className="font-song text-xs tracking-wider mb-2">相位类型分布</p>
         <div className="flex flex-wrap gap-2 text-xs">
           {Object.entries(summary.aspectTypeCounts).map(([k, v]) => (
             <span
               key={k}
               className="rounded border border-gold-500/30 bg-ink-900/30 px-2 py-1"
             >
-              {k}：<span className="font-bold console-value text-gold-300">{v}</span>
+              {k}：<span className="font-bold font-song text-gold-300">{v}</span>
             </span>
           ))}
         </div>
         <p className="mt-3 text-xs text-paper-400">
           倾向分布：
-          和谐 <span className="console-value text-jade-400">{summary.tendencyCounts["和谐"]}</span> ·
-          中性 <span className="console-value text-paper-200">{summary.tendencyCounts["中性"]}</span> ·
-          紧张 <span className="console-value text-cinnabar-400">{summary.tendencyCounts["紧张"]}</span>
+          和谐 <span className="font-song text-jade-400">{summary.tendencyCounts["和谐"]}</span> ·
+          中性 <span className="font-song text-paper-200">{summary.tendencyCounts["中性"]}</span> ·
+          紧张 <span className="font-song text-cinnabar-400">{summary.tendencyCounts["紧张"]}</span>
         </p>
       </div>
     </section>
@@ -1340,8 +1336,8 @@ function SynastrySummary({
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded border border-gold-500/15 bg-ink-900/30 p-3 text-center">
-      <p className="console-label">{label}</p>
-      <p className="mt-1 text-2xl font-bold console-value text-gold-300">{value}</p>
+      <p className="font-song text-xs tracking-wider">{label}</p>
+      <p className="mt-1 text-2xl font-bold font-song text-gold-300">{value}</p>
     </div>
   );
 }
@@ -1358,10 +1354,10 @@ function ChartMetaPlanets({
   bLabel: string;
 }) {
   return (
-    <section className="panel-console hud-frame">
+    <section className="card-xuan rounded-sm">
       <header className="border-b border-gold-500/15 px-5 py-3 sm:px-6">
-        <h2 className="console-title text-base">
-          <span className="seq">05</span>行星位置速览
+        <h2 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其五</span>行星位置速览
         </h2>
       </header>
       <div className="grid gap-3 p-5 sm:grid-cols-2 sm:p-6">
@@ -1375,13 +1371,13 @@ function ChartMetaPlanets({
 function PlanetList({ label, chart }: { label: string; chart: AstrolabeData }) {
   const pts = (chart.planets ?? []).slice(0, 10);
   return (
-    <div className="rounded-lg border border-gold-500/15 bg-ink-900/30 p-3 text-sm">
-      <p className="console-label">{label}</p>
+    <div className="rounded-sm border border-gold-500/15 bg-ink-900/30 p-3 text-sm">
+      <p className="font-song text-xs tracking-wider">{label}</p>
       <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
         {pts.map((p) => (
           <li key={p.name} className="flex justify-between">
             <span className="text-paper-300">{p.name}</span>
-            <span className="console-value text-gold-300">
+            <span className="font-song text-gold-300">
               {p.sign} {p.degree}°
             </span>
           </li>

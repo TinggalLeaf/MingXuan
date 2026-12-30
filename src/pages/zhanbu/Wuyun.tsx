@@ -1,5 +1,6 @@
 import Title from "@/components/Title";
 import { useState } from "react";
+import { triggerCultureFx } from "@/lib/culture-fx";
 import { calculateWuyunLiuqi, type WuyunLiuqiResult } from "mingyu-core/wuyun-liuqi";
 import OracleHeader, { OracleDisclaimer } from "@/components/oracle/OracleHeader";
 import ActionBar from "@/components/oracle/ActionBar";
@@ -43,6 +44,10 @@ function WuyunClient() {
     try {
       const r = calculateWuyunLiuqi({ year });
       setResult(r);
+      triggerCultureFx("wuxing", {
+        text: `${r.annualMovement.element}运${r.annualMovement.strength}`,
+        subtitle: `${r.input.yearGanZhi}年 · 司天${r.sitian.name} · 在泉${r.zaiquan.name}`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "排盘失败");
     } finally {
@@ -57,7 +62,8 @@ function WuyunClient() {
         subtitle="依《素问》天干化五运、地支配六气与吴谦《运气要诀》，排中运太过不及、五步主客运、司天在泉与六步主客气，审视一岁气运相临。"
         source="《素问》运气七篇 · 吴谦《运气要诀》"
         tags={["天干化运", "司天在泉", "主客六气", "天符 · 岁会", "同天符 · 同岁会"]}
-        moduleName="WUYUN-LIUQI"
+        kicker="素问运气 · 天干化五运"
+        sealText="运"
       />
 
       <ActionBar
@@ -65,7 +71,8 @@ function WuyunClient() {
         onYearChange={setYear}
         onSubmit={onSubmit}
         loading={loading}
-        submitLabel="起五运六气"
+        submitLabel="推算岁运六气"
+        loadingLabel="推演气运中…"
       />
 
       {error && (
@@ -135,7 +142,7 @@ function WuyunClient() {
                   </div>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <div>
-                      <p className="console-label">
+                      <p className="font-song text-xs tracking-wider">
                         <TermTip term="主运" text={explainOf(WUYUN_EXPLAIN, "主运")} />
                       </p>
                       <p className={`text-sm font-bold ${WX_TONE[s.hostMovement.element]}`}>
@@ -143,7 +150,7 @@ function WuyunClient() {
                       </p>
                     </div>
                     <div>
-                      <p className="console-label">
+                      <p className="font-song text-xs tracking-wider">
                         <TermTip term="客运" text={explainOf(WUYUN_EXPLAIN, "客运")} />
                       </p>
                       <p className={`text-sm font-bold ${WX_TONE[s.guestMovement.element]}`}>
@@ -177,7 +184,7 @@ function WuyunClient() {
                   </div>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <div>
-                      <p className="console-label">
+                      <p className="font-song text-xs tracking-wider">
                         <TermTip term="主气" text={explainOf(WUYUN_EXPLAIN, "主气")} />
                       </p>
                       <p className="text-sm font-bold text-paper-100">
@@ -185,7 +192,7 @@ function WuyunClient() {
                       </p>
                     </div>
                     <div>
-                      <p className="console-label">
+                      <p className="font-song text-xs tracking-wider">
                         <TermTip term="客气" text={explainOf(WUYUN_EXPLAIN, "客气")} />
                       </p>
                       <p className="text-sm font-bold text-paper-100">

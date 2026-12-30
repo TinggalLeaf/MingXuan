@@ -1,125 +1,137 @@
 /**
- * AI 大模型配置表单（共享组件）
- *
- * 同时用于「设置中心 · AI 大模型」区块与各排盘页的 AI 设置弹窗，
- * 保证两处交互与数据一致。核心改进：
- * - 各渠道（kilo / kimi / custom）配置互相独立，切换渠道不再互相覆盖；
- * - kilo / kimi 由 Rust 后端代理云端，不再展示无意义的 baseUrl / API Key 输入；
- * - 保存前做基础校验，错误内联展示；测试连接可拉取模型列表并自动修正失效模型。
+ * OpenAI 兼容接口配置表单。
+ * 同时用于「设置中心」与排盘页的接口设置弹窗。
  */
 
-import { useState } from "react";
-import { Check, Loader2, RefreshCw, Database } from "lucide-react";
+import { useId, useState } from "react";
+import { Check, Eye, EyeOff, Loader2, RefreshCw, XCircle } from "lucide-react";
 import {
-  BUILTIN_MODELS,
-  PROVIDER_DEFAULTS,
   fetchAiModels,
   loadAiSettings,
+  normalizeBaseUrl,
   saveAiSettings,
-  type AiProvider,
+  testAiConnection,
+  type AiConnectionTestResult,
   type AiSettings,
-  type ProviderConfig,
-  type RemoteProvider,
 } from "@/lib/ai";
 import { toast } from "@/lib/dialog";
 
+const BASE_URL_PRESETS: { label: string; url: string }[] = [
+  { label: "OpenAI", url: "https://api.openai.com/v1" },
+  { label: "DeepSeek", url: "https://api.deepseek.com/v1" },
+  { label: "Moonshot", url: "https://api.moonshot.cn/v1" },
+  { label: "通义千问", url: "https://dashscope.aliyuncs.com/compatible-mode/v1" },
+  { label: "Ollama 本地", url: "http://localhost:11434/v1" },
+  { label: "vLLM 本地", url: "http://localhost:8000/v1" },
+];
+
 export interface AiConfigFormState {
   draft: AiSettings;
-  provider: AiProvider;
-  /** 当前渠道配置（builtin 时为 null） */
-  cfg: ProviderConfig | null;
   models: string[];
   testing: boolean;
-  testState: "" | "ok" | "fail";
+  fetching: boolean;
+  testResult: AiConnectionTestResult | null;
   error: string;
-  switchProvider: (p: AiProvider) => void;
-  patchConfig: (patch: Partial<ProviderConfig>) => void;
-  setBuiltinModel: (m: string) => void;
+  patchConfig: (patch: Partial<AiSettings>) => void;
+  fetchModels: () => Promise<void>;
+  applyModels: (list: string[]) => void;
   test: () => Promise<void>;
   save: () => boolean;
-  /** 重新从存储载入（打开弹窗时调用，避免拿到挂载时的旧草稿） */
   reload: () => void;
+}
+
+function validateBaseUrl(baseUrl: string): string {
+  const raw = baseUrl.trim();
+  if (!raw) return "请填写接口地址";
+  if (!/^https?:\/\/\S+/i.test(raw)) return "接口地址需以 http:// 或 https:// 开头";
+  if (!normalizeBaseUrl(raw)) return "接口地址无效，请检查后重试";
+  return "";
 }
 
 export function useAiConfigForm(): AiConfigFormState {
   const [draft, setDraft] = useState<AiSettings>(() => loadAiSettings());
   const [models, setModels] = useState<string[]>(() => loadAiSettings().cachedModels);
   const [testing, setTesting] = useState(false);
-  const [testState, setTestState] = useState<"" | "ok" | "fail">("");
+  const [fetching, setFetching] = useState(false);
+  const [testResult, setTestResult] = useState<AiConnectionTestResult | null>(null);
   const [error, setError] = useState("");
 
-  const provider = draft.provider;
-  const cfg = provider === "builtin" ? null : draft.providers[provider as RemoteProvider];
-
-  function switchProvider(p: AiProvider) {
-    setDraft((d) => ({ ...d, provider: p }));
-    setModels([]);
-    setTestState("");
-    setError("");
+  function patchConfig(patch: Partial<AiSettings>) {
+    setDraft((d) => ({ ...d, ...patch }));
+    if (patch.baseUrl !== undefined || patch.apiKey !== undefined) setTestResult(null);
   }
 
-  function patchConfig(patch: Partial<ProviderConfig>) {
-    if (provider === "builtin") return;
-    const key = provider as RemoteProvider;
-    setDraft((d) => ({
-      ...d,
-      providers: { ...d.providers, [key]: { ...d.providers[key], ...patch } },
-    }));
-    setTestState("");
+  function applyModels(list: string[]) {
+    setModels(list);
+    setDraft((d) => ({ ...d, cachedModels: list }));
   }
 
-  function setBuiltinModel(model: string) {
-    setDraft((d) => ({ ...d, builtinModel: model }));
-    setTestState("");
-  }
-
-  function validate(): string {
-    if (provider === "custom" && cfg) {
-      const url = cfg.baseUrl.trim();
-      if (!url) return "请填写服务地址";
-      if (!/^https?:\/\/.+/.test(url)) return "服务地址需以 http:// 或 https:// 开头";
-    }
-    if (provider !== "builtin" && cfg && !cfg.model.trim()) return "请填写模型名";
-    return "";
-  }
-
-  async function test() {
-    const v = validate();
+  async function fetchModels() {
+    const v = validateBaseUrl(draft.baseUrl);
     if (v) {
       setError(v);
-      setTestState("fail");
       return;
     }
-    setTesting(true);
-    setTestState("");
+    setFetching(true);
     setError("");
     try {
       const list = await fetchAiModels(draft);
-      setModels(list);
-      setTestState("ok");
-      // 拉到的列表里没有当前模型时自动切到第一个可用模型
-      if (provider !== "builtin" && cfg && list.length > 0 && !list.includes(cfg.model)) {
-        patchConfig({ model: list[0] });
+      applyModels(list);
+      if (!draft.model.trim() && list.length > 0) {
+        setDraft((d) => ({ ...d, model: list[0] }));
       }
-      if (provider === "builtin" && list.length > 0 && !list.includes(draft.builtinModel)) {
-        setBuiltinModel(list[0]);
+      if (list.length === 0) {
+        toast("服务未返回模型，可手动填写模型名称", "info");
+      } else {
+        toast(`已获取 ${list.length} 个模型`, "success");
       }
     } catch (e) {
-      setTestState("fail");
-      setError(e instanceof Error ? e.message : "连接失败");
+      const msg = e instanceof Error ? e.message : "获取模型列表失败";
+      setError(msg);
+      toast(msg, "error");
+    } finally {
+      setFetching(false);
+    }
+  }
+
+  async function test() {
+    const v = validateBaseUrl(draft.baseUrl);
+    if (v) {
+      setError(v);
+      setTestResult({ ok: false, message: v, latencyMs: 0 });
+      return;
+    }
+    setTesting(true);
+    setError("");
+    try {
+      const result = await testAiConnection(draft);
+      setTestResult(result);
+      if (result.ok) {
+        if (result.models && result.models.length > 0) applyModels(result.models);
+        if (!draft.model.trim() && result.models && result.models.length > 0) {
+          setDraft((d) => ({ ...d, model: result.models![0] }));
+        }
+      } else {
+        setError(result.message);
+      }
     } finally {
       setTesting(false);
     }
   }
 
   function save(): boolean {
-    const v = validate();
+    const v = validateBaseUrl(draft.baseUrl);
     if (v) {
       setError(v);
       return false;
     }
-    saveAiSettings({ ...draft, cachedModels: models });
-    toast("AI 设置已保存", "success");
+    saveAiSettings({
+      ...draft,
+      baseUrl: draft.baseUrl.trim(),
+      model: draft.model.trim(),
+      cachedModels: models,
+    });
+    toast("AI 接口配置已保存", "success");
     return true;
   }
 
@@ -127,157 +139,221 @@ export function useAiConfigForm(): AiConfigFormState {
     const s = loadAiSettings();
     setDraft(s);
     setModels(s.cachedModels);
-    setTestState("");
+    setTestResult(null);
     setError("");
   }
 
   return {
-    draft, provider, cfg, models, testing, testState, error,
-    switchProvider, patchConfig, setBuiltinModel, test, save, reload,
+    draft, models, testing, fetching, testResult, error,
+    patchConfig, fetchModels, applyModels, test, save, reload,
   };
 }
 
 export default function AiConfigForm({
   form,
   onSaved,
-  saveLabel = "保存",
+  saveLabel = "保存配置",
 }: {
   form: AiConfigFormState;
   onSaved?: () => void;
   saveLabel?: string;
 }) {
   const {
-    draft, provider, cfg, models, testing, testState, error,
-    switchProvider, patchConfig, setBuiltinModel, test, save,
+    draft, models, testing, fetching, testResult, error,
+    patchConfig, fetchModels, applyModels, test, save,
   } = form;
-  const def = PROVIDER_DEFAULTS[provider];
-  const isRemote = provider !== "builtin";
-  // kilo / kimi 由 Rust 后端代理固定上游，baseUrl/apiKey 无需展示
-  const showConnectionFields = provider === "custom";
+  const [showKey, setShowKey] = useState(false);
+  const datalistId = useId();
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {(["builtin", "kilo", "kimi", "custom"] as const).map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => switchProvider(p)}
-            className={`tab-chip text-center text-xs sm:text-sm ${provider === p ? "is-active" : ""}`}
-            title={PROVIDER_DEFAULTS[p].desc}
-          >
-            {PROVIDER_DEFAULTS[p].label}
-          </button>
-        ))}
-      </div>
-      <p className="text-[11px] leading-relaxed text-paper-400">{def.desc}</p>
+    <div className="space-y-4">
+      <div className="rounded-lg border border-gold-500/20 bg-ink-900/20 p-4 space-y-4">
+        <p className="text-xs leading-relaxed text-paper-300">
+          支持 OpenAI 兼容 Chat Completions 接口的各类云端服务与本地推理服务，保存后全局生效。
+        </p>
 
-      {provider === "builtin" ? (
-        <div className="rounded-lg border border-jade-500/25 bg-jade-500/8 p-3">
-          <p className="text-[11px] leading-relaxed text-paper-300">
-            <Check className="mr-1 inline h-3 w-3 text-jade-400" />
-            内置 AI 通道已就绪：由本地 Rust 后端 HMAC 签名直连 Cherry 上游，<b>无需 API Key</b>，开箱即用。
-          </p>
-          <label className="mt-3 block">
-            <span className="console-label mb-1 block">模型</span>
-            <select
-              className="input-xuan w-full"
-              value={draft.builtinModel}
-              onChange={(e) => setBuiltinModel(e.target.value)}
-            >
-              {(models.length > 0 ? models : BUILTIN_MODELS).map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
-          </label>
+        <div>
+          <span className="console-label mb-1.5 block text-gold-300">接口地址</span>
+          <input
+            className="input-xuan w-full"
+            value={draft.baseUrl}
+            onChange={(e) => patchConfig({ baseUrl: e.target.value })}
+            placeholder="https://api.openai.com/v1"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {BASE_URL_PRESETS.map((preset) => (
+              <button
+                key={preset.url}
+                type="button"
+                onClick={() => patchConfig({ baseUrl: preset.url })}
+                className={`rounded border px-2 py-0.5 text-xs transition-colors ${
+                  draft.baseUrl === preset.url
+                    ? "border-gold-500/60 bg-gold-500/15 text-gold-300"
+                    : "border-gold-500/20 text-paper-300 hover:border-gold-500/50 hover:text-gold-300"
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-[11px] text-paper-400">上方预设仅用于快捷填入地址，支持带或不带 /v1 后缀。</p>
         </div>
-      ) : (
-        <div className="space-y-3 rounded-lg border border-gold-500/15 bg-ink-900/30 p-3">
-          {showConnectionFields && cfg && (
-            <>
-              <label className="block">
-                <span className="console-label mb-1 block">服务地址（OpenAI 兼容）</span>
-                <input
-                  className="input-xuan w-full font-mono text-sm"
-                  value={cfg.baseUrl}
-                  onChange={(e) => patchConfig({ baseUrl: e.target.value })}
-                  placeholder={def.baseUrl || "http://localhost:8000"}
-                />
-                <p className="mt-1 text-[10px] text-paper-500">默认 {def.baseUrl}，可按需修改</p>
-              </label>
-              <label className="block">
-                <span className="console-label mb-1 block">API Key</span>
-                <input
-                  type="password"
-                  className="input-xuan w-full font-mono text-sm"
-                  value={cfg.apiKey}
-                  onChange={(e) => patchConfig({ apiKey: e.target.value })}
-                  placeholder="sk-..."
-                />
-              </label>
-            </>
-          )}
-          {cfg && (
-            <div>
-              <div className="console-label mb-1 flex items-center justify-between">
-                <span>模型</span>
-                {models.length > 0 && <span className="text-[10px] text-jade-400">已拉取 {models.length} 个</span>}
-              </div>
-              {models.length > 0 ? (
-                <select
-                  className="input-xuan w-full"
-                  value={cfg.model}
-                  onChange={(e) => patchConfig({ model: e.target.value })}
+
+        <div>
+          <label className="console-label mb-1.5 block text-gold-300" htmlFor={`${datalistId}-key`}>密钥</label>
+          <div className="relative">
+            <input
+              id={`${datalistId}-key`}
+              type={showKey ? "text" : "password"}
+              className="input-xuan w-full pr-10"
+              value={draft.apiKey}
+              onChange={(e) => patchConfig({ apiKey: e.target.value })}
+              placeholder="sk-..."
+              autoComplete="off"
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              title={showKey ? "隐藏密钥" : "显示密钥"}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-paper-400 hover:text-gold-300"
+            >
+              {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] text-paper-400">使用本地 Ollama、vLLM 等免密服务时可留空。</p>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="console-label text-gold-300">模型</span>
+            {models.length > 0 && (
+              <span className="text-[11px] text-paper-400">已缓存 {models.length} 个候选模型</span>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <input
+              className="input-xuan flex-1"
+              list={datalistId}
+              value={draft.model}
+              onChange={(e) => patchConfig({ model: e.target.value })}
+              placeholder="选择或直接输入模型名称"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button type="button" onClick={fetchModels} disabled={fetching} className="btn-ghost shrink-0 text-xs">
+              {fetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              获取模型列表
+            </button>
+          </div>
+          <datalist id={datalistId}>
+            {models.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+          {models.length > 0 && (
+            <div className="mt-2 flex max-h-20 flex-wrap gap-1.5 overflow-y-auto">
+              {models.slice(0, 20).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => patchConfig({ model: m })}
+                  className={`rounded border px-2 py-0.5 text-[11px] transition-colors ${
+                    draft.model === m
+                      ? "border-gold-500/60 bg-gold-500/15 text-gold-300"
+                      : "border-gold-500/15 text-paper-300 hover:border-gold-500/40"
+                  }`}
                 >
-                  {!models.includes(cfg.model) && cfg.model && (
-                    <option value={cfg.model}>{cfg.model}（当前）</option>
-                  )}
-                  {models.map((m) => (
-                    <option key={m} value={m}>{m}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  className="input-xuan w-full font-mono text-sm"
-                  value={cfg.model}
-                  onChange={(e) => patchConfig({ model: e.target.value })}
-                  placeholder="模型名，如 qwen-8b"
-                />
+                  {m}
+                </button>
+              ))}
+              {models.length > 20 && (
+                <span className="text-[11px] text-paper-400">…可在输入框内筛选其余 {models.length - 20} 个</span>
               )}
             </div>
           )}
         </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="console-label text-gold-300">温度</span>
+            <span className="text-sm text-paper-200">{draft.temperature.toFixed(1)}</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={2}
+            step={0.1}
+            value={draft.temperature}
+            onChange={(e) => patchConfig({ temperature: Number(e.target.value) })}
+            className="w-full accent-gold-500"
+          />
+          <div className="flex justify-between text-[11px] text-paper-400">
+            <span>0 · 严谨收敛</span>
+            <span>2 · 发散灵动</span>
+          </div>
+        </div>
+      </div>
+
+      {testResult && (
+        <div
+          className={`rounded-lg border p-3 text-xs leading-relaxed ${
+            testResult.ok
+              ? "border-jade-500/30 bg-jade-500/10 text-jade-300"
+              : "border-cinnabar-500/40 bg-cinnabar-500/10 text-cinnabar-300"
+          }`}
+        >
+          <div className="flex items-start gap-2">
+            {testResult.ok ? (
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p>{testResult.message}</p>
+              <p className="mt-0.5 opacity-80">本次检测耗时 {testResult.latencyMs} ms</p>
+            </div>
+          </div>
+          {testResult.models && testResult.models.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                applyModels(testResult.models!);
+                toast("已将模型列表填入候选", "success");
+              }}
+              className="btn-ghost mt-2 text-xs"
+            >
+              填入模型候选（{testResult.models.length} 个）
+            </button>
+          )}
+        </div>
       )}
 
-      <div className="flex items-center gap-3 pt-1">
-        <button type="button" onClick={test} disabled={testing} className="btn-ghost !px-3 text-sm">
+      {error && !testResult && (
+        <p className="rounded-lg border border-cinnabar-500/40 bg-cinnabar-500/10 px-3 py-2 text-xs text-cinnabar-300">
+          {error}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 pt-1">
+        <button type="button" onClick={test} disabled={testing} className="btn-ghost text-sm">
           {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          测试连接
+          {testing ? "正在测试…" : "测试连接"}
         </button>
-        {testState === "ok" && (
-          <span className="flex items-center gap-1 text-xs text-jade-400">
-            <Check className="h-3.5 w-3.5" />通道正常
-          </span>
-        )}
-        {testState === "fail" && (
-          <span className="text-xs text-cinnabar-400">
-            {error || (isRemote && provider !== "custom" ? "连接失败——请检查网络" : "连接失败——请确认服务可达且配置正确")}
-          </span>
-        )}
         <button
           type="button"
           onClick={() => {
             if (save()) onSaved?.();
           }}
-          className="btn-gold ml-auto !px-5 text-sm"
+          className="btn-gold ml-auto text-sm"
         >
           {saveLabel}
         </button>
       </div>
 
-      <p className="rounded-lg border border-gold-500/15 bg-ink-900/40 p-3 text-[11px] leading-relaxed text-paper-500">
-        <Database className="mr-1 inline h-3 w-3" />
-        解读请求仅包含排盘数据，不含任何个人身份信息；命盘数据存储在本地设备，不上传云端。
+      <p className="rounded-lg border border-gold-500/20 p-3 text-[11px] leading-relaxed text-paper-300">
+        排盘数据仅发送至你填写的接口地址；密钥与对话记录保存在本地设备中。
       </p>
     </div>
   );

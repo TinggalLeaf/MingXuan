@@ -1,5 +1,6 @@
 import Title from "@/components/Title";
 import { useEffect, useState } from "react";
+import { triggerCultureFx } from "@/lib/culture-fx";
 import { calculateHuangjiJingshi, type HuangjiJingshiResult } from "mingyu-core/huangji-jingshi";
 import OracleHeader, { OracleDisclaimer } from "@/components/oracle/OracleHeader";
 import ActionBar from "@/components/oracle/ActionBar";
@@ -22,6 +23,10 @@ function HuangjiClient() {
     try {
       const r = calculateHuangjiJingshi({ year });
       setResult(r);
+      triggerCultureFx("scroll", {
+        text: "元会运世",
+        subtitle: `${r.input.year}年 · 值年卦${r.forecast?.hexagrams.annual.name ?? r.position.year.coordinate}`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "推演失败");
     } finally {
@@ -36,7 +41,8 @@ function HuangjiClient() {
         subtitle="以《皇极经世》元会运世周期定位年所处之层级，配以先天六十四卦圆图统卦、会卦、运卦、十年卦与值年卦，呈现世运大势。"
         source="《皇极经世》· 蔡元定《皇极经世指要》"
         tags={["元会运世", "先天圆图", "值年卦", "会卦 · 运卦", "互综错卦"]}
-        moduleName="HUANGJI"
+        kicker="邵雍先天易 · 一元十二会"
+        sealText="极"
       />
 
       <ActionBar
@@ -44,7 +50,8 @@ function HuangjiClient() {
         onYearChange={setYear}
         onSubmit={onSubmit}
         loading={loading}
-        submitLabel="起皇极盘"
+        submitLabel="推演元会运世"
+        loadingLabel="推演世运中…"
         yearRange={{ min: -70000, max: 2100 }}
       />
 
@@ -121,7 +128,7 @@ function HuangjiClient() {
                     </div>
                     <GrowBar pct={pct} delay={200 + i * 140} />
                     <p className="mt-1.5 text-[10px] text-paper-500">
-                      第 <span className="console-value">{n.prog.completedYears + 1}</span> / <span className="console-value">{total}</span> 年
+                      第 <span className="font-song">{n.prog.completedYears + 1}</span> / <span className="font-song">{total}</span> 年
                     </p>
                   </div>
                 );
@@ -171,7 +178,7 @@ function HuangjiClient() {
               </div>
 
               <div className="mt-5">
-                <p className="console-label mb-2">
+                <p className="font-song text-xs tracking-wider mb-2">
                   相关卦象
                 </p>
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -256,7 +263,7 @@ interface PeriodHex {
 function PeriodHexCard({ title, h, delay = 0 }: { title: string; h: PeriodHex; delay?: number }) {
   return (
     <div className="anim-fade-up rounded-lg border border-gold-500/15 bg-ink-900/30 p-3" style={{ animationDelay: `${delay}ms` }}>
-      <p className="console-label">
+      <p className="font-song text-xs tracking-wider">
         {title}
       </p>
       <p className="mt-1 text-base font-bold text-gold-300">
@@ -278,7 +285,7 @@ function PeriodHexCard({ title, h, delay = 0 }: { title: string; h: PeriodHex; d
 function RelatedCard({ label, h, delay = 0 }: { label: string; h: { name: string; upper: string; lower: string; judgment: string }; delay?: number }) {
   return (
     <div className="anim-fade-up rounded-lg border border-gold-500/15 bg-ink-900/30 p-3" style={{ animationDelay: `${delay}ms` }}>
-      <p className="console-label">{label}</p>
+      <p className="font-song text-xs tracking-wider">{label}</p>
       <p className="mt-1 text-base font-bold text-paper-100">{h.name}</p>
       <p className="mt-1 text-[11px] text-paper-400">
         {h.upper}上{h.lower}下
@@ -298,7 +305,7 @@ function GrowBar({ pct, delay = 0 }: { pct: number; delay?: number }) {
   return (
     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-950/70">
       <div
-        className="h-full rounded-full bg-gold-500/70 transition-[width] duration-700 ease-out"
+        className="h-full rounded-sm bg-gold-500/70 transition-[width] duration-700 ease-out"
         style={{ width: `${w}%` }}
       />
     </div>

@@ -31,22 +31,22 @@ export default function QizhengStarTable({ stars }: QizhengStarTableProps) {
 
   return (
     <div className="panel-console p-4 sm:p-5">
-      <h3 className="console-title mb-3 text-base">
-        <span className="seq">02</span>十一星曜位置
-        <span className="ml-2 console-value text-xs">共 {stars.length} 颗</span>
+      <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-base">
+        <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>十一星曜位置
+        <span className="ml-2 font-song text-xs">共 {stars.length} 颗</span>
       </h3>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-gold-500/30 text-paper-400">
-              <th className="console-label py-2 pr-2 text-left">类别</th>
-              <th className="console-label py-2 pr-2 text-left">星曜</th>
-              <th className="console-label py-2 pr-2 text-left">黄经</th>
-              <th className="console-label py-2 pr-2 text-left">宿度</th>
-              <th className="console-label py-2 pr-2 text-left">七政四余</th>
-              <th className="console-label py-2 pr-2 text-left">落宫</th>
-              <th className="console-label py-2 pr-2 text-left">状态</th>
-              <th className="console-label py-2 pr-2 text-left">精度</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">类别</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">星曜</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">黄经</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">宿度</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">七政四余</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">落宫</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">状态</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">精度</th>
             </tr>
           </thead>
           <tbody>
@@ -62,15 +62,15 @@ export default function QizhengStarTable({ stars }: QizhengStarTableProps) {
                   </span>
                 </td>
                 <td className="py-1.5 pr-2 font-bold text-paper-200">{s.name}</td>
-                <td className="py-1.5 pr-2 console-value text-paper-300">{formatLon(s.tropicalLongitude)}</td>
+                <td className="py-1.5 pr-2 font-song text-paper-300">{formatLon(s.tropicalLongitude)}</td>
                 <td className="py-1.5 pr-2 text-paper-300">
                   {s.xiu}
-                  <span className="ml-1 console-value text-xs">{s.xiuDegree.toFixed(2)}°</span>
+                  <span className="ml-1 font-song text-xs">{s.xiuDegree.toFixed(2)}°</span>
                 </td>
                 <td className="py-1.5 pr-2 text-paper-300">{s.sevenStar || "—"}</td>
                 <td className="py-1.5 pr-2">
                   <span className="text-gold-300">{s.signBranch}</span>
-                  <span className="ml-1 console-value text-xs">第 {s.palace} 宫</span>
+                  <span className="ml-1 font-song text-xs">第 {s.palace} 宫</span>
                 </td>
                 <td className="py-1.5 pr-2 text-xs">
                   {s.retrograde ? (
@@ -91,7 +91,7 @@ export default function QizhengStarTable({ stars }: QizhengStarTableProps) {
         </table>
       </div>
       <p className="mt-2 text-[10px] text-paper-500">
-        <span className="console-label mr-1">数据来源</span>
+        <span className="font-song text-xs tracking-wider mr-1">数据来源</span>
         {Array.from(new Set(stars.map((s) => s.sourceLabel))).join("、")}
       </p>
     </div>

@@ -24,7 +24,7 @@ export default function OrientationPicker({
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className="block">
-        <span className="console-label mb-1 block">SIT · 坐山（房屋背向）</span>
+        <span className="font-song text-xs tracking-wider mb-1 block">坐山 · 房屋背向之方</span>
         <select
           className="input-xuan w-full"
           value={sitMountain}
@@ -39,7 +39,7 @@ export default function OrientationPicker({
         </select>
       </label>
       <label className="block">
-        <span className="console-label mb-1 block">FACE · 朝向（大门向方）</span>
+        <span className="font-song text-xs tracking-wider mb-1 block">朝向 · 大门向方</span>
         <select
           className="input-xuan w-full"
           value={facingMountain}

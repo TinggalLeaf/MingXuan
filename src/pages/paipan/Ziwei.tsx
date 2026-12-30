@@ -4,7 +4,8 @@ import type { BirthProfile, IztroAstrolabe } from "mingyu-core";
 import { birthProfileToZiweiChartInput } from "mingyu-core";
 import { calculateZiweiChart } from "mingyu-core/ziwei";
 import BirthForm from "@/components/birth/BirthForm";
-import CharsRise from "@/components/motion/CharsRise";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
 import Reveal from "@/components/motion/Reveal";
 import ZiweiChart from "@/components/ziwei/ZiweiChart";
 import DecadalList from "@/components/ziwei/DecadalList";
@@ -28,6 +29,12 @@ function ZiweiClient() {
       const runtime = await calculateZiweiChart(input, { skipAnalysis: true });
       // runtime.astrolabe 已是 iztro FunctionalAstrolabe，可直接读取展示所需字段。
       setResult({ astrolabe: runtime.astrolabe });
+      const mingPalace = runtime.astrolabe.palaces.find((pal) => pal.name === "命宫");
+      const majorNames = mingPalace?.majorStars.map((st) => st.name).join("、") || "空宫借对宫";
+      triggerCultureFx("stars", {
+        text: "紫微斗数",
+        subtitle: `命宫主星 · ${majorNames}`,
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(`排盘失败：${msg}`);
@@ -43,18 +50,13 @@ function ZiweiClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-      <header className="mb-8 text-center sm:mb-10">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // ZIWEI WEIFU
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-black text-paper-50 sm:text-4xl">
-          <CharsRise text="紫微斗数" step={140} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-paper-300 sm:text-base">
-          以出生时辰安星排盘，十二宫垣定人伦纲纪。
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="紫微斗数"
+        kicker="紫微垣星 · 十二宫垣"
+        sealText="紫"
+        subtitle="以出生时辰安星排盘，十二宫垣定人伦纲纪。"
+        tags={["十二宫位", "星曜四化", "大限流年"]}
+      />
 
       {!result && (
         <div className="mx-auto max-w-2xl">
@@ -75,7 +77,7 @@ function ZiweiClient() {
 
       {result && (
         <div className="anim-fade-up space-y-6">
-          <div className="console-label">MINGXUAN // ZIWEI WEIFU · RESULT</div>
+          <CloudDivider label="紫微星垣命盘" glyph="✦" />
           <Reveal variant="scale">
             <ZiweiChart astrolabe={result.astrolabe} />
           </Reveal>

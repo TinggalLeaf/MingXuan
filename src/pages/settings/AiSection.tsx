@@ -5,8 +5,8 @@ export default function AiSection() {
   const form = useAiConfigForm();
   return (
     <SectionCard
-      title="AI 大模型配置"
-      desc="支持 4 个渠道：内置直连（Cherry HMAC 签名）、Kilo 免费模型、Kimi（Moonshot）、自定义 OpenAI 兼容服务。各渠道配置独立保存。"
+      title="OpenAI 兼容接口"
+      desc="统一使用 OpenAI Chat Completions 兼容接口，可连接 OpenAI、DeepSeek、Moonshot、通义千问及本地 Ollama、vLLM 等服务。保存后所有 AI 解读与问盘共用此配置。"
     >
       <AiConfigForm form={form} />
     </SectionCard>

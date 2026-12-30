@@ -48,7 +48,7 @@ export const klineConfig = {
   years: int(import.meta.env.VITE_KLINE_YEARS, 100),
 } as const;
 
-/** AI 解读配置（OpenAI 兼容接口，未配置则隐藏 AI 功能） */
+/** AI 解读默认接口（OpenAI 兼容接口环境变量，可在设置中心覆盖配置） */
 export const aiConfig = {
   baseUrl: import.meta.env.VITE_AI_BASE_URL || "",
   apiKey: import.meta.env.VITE_AI_API_KEY || "",

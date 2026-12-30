@@ -5,9 +5,13 @@
  * 全部数据本地（unihan-strokes.json + chinese_names.dat + 内嵌古诗文短语库）。
  */
 
-import { useEffect, useMemo, useState } from "react";
-import { Search, Sparkles, RefreshCw, AlertCircle, Download, ChevronRight, Database } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, RefreshCw, AlertCircle, Download, ChevronRight } from "lucide-react";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, SealStamp } from "@/components/classical/Ornament";
+import { isTauri } from "@/lib/env";
 import {
+  checkNamingDb,
   generateNames,
   lookupName,
   calcWuge,
@@ -27,7 +31,7 @@ const SOURCE_OPTIONS: Array<{ id: SourceId | "all"; label: string; desc: string 
   { id: "tangshi", label: "唐诗", desc: "雍容气象" },
   { id: "songshi", label: "宋诗", desc: "理趣深远" },
   { id: "songci", label: "宋词", desc: "婉约清扬" },
-  { id: "common", label: "常见姓名", desc: "基于 Chinese Names Corpus 真实姓名" },
+  { id: "common", label: "常见姓名", desc: "参考传统姓名与现代常见名讳" },
 ];
 
 const GRID_COLOR: Record<string, string> = {
@@ -63,20 +67,28 @@ export default function Naming() {
   const [selected, setSelected] = useState<WugeResult | null>(null);
   const [detailInput, setDetailInput] = useState("");
   const [dbInfo, setDbInfo] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const generatingRef = useRef(false);
+  const detailBusyRef = useRef(false);
 
-  // 启动时检测后端 DB 是否可用
+  // 轻量检测词库状态；后台复制分片或建索引期间自动延迟复测，绝不阻塞 UI
   useEffect(() => {
-    (async () => {
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        const r = await invoke<any>("name_lookup", { name: "林蛋大" });
-        setDbInfo({ ok: true, msg: `已连接 SQLite（${r?.sancai ?? ""} 三才）` });
-      } catch (e: any) {
-        // 兼容 Rust 错误（字符串）与 JS Error
-        const msg = (typeof e === "string" ? e : e?.message) ?? JSON.stringify(e);
-        setDbInfo({ ok: false, msg: `未连接（${msg}）` });
+    let cancelled = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    async function poll(attempt: number) {
+      const st = await checkNamingDb();
+      if (cancelled) return;
+      setDbInfo({ ok: st.available, msg: st.message });
+      if (isTauri && (!st.available || !st.indexesReady) && attempt < 6) {
+        const delays = [1500, 3000, 6000, 10000, 15000, 20000];
+        timers.push(setTimeout(() => void poll(attempt + 1), delays[Math.min(attempt, delays.length - 1)]));
       }
-    })();
+    }
+    void poll(0);
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+    };
   }, []);
 
   const dislikeChars = useMemo(
@@ -93,6 +105,12 @@ export default function Naming() {
       setError("请输入有效的汉字姓氏");
       return;
     }
+    if (generatingRef.current) return;
+    if (!isTauri) {
+      setError("诗词起名全库检索需在桌面版中使用；右侧「三才五格详解」可在当前环境直接测算。");
+      return;
+    }
+    generatingRef.current = true;
     setError("");
     setGenerating(true);
     setResults([]);
@@ -109,29 +127,35 @@ export default function Naming() {
         limit,
       });
       setResults(list);
+      if (list.length) {
+        triggerCultureFx("brush", {
+          text: list[0].fullName,
+          subtitle: "诗书取名 · 三才五格",
+        });
+      }
       if (!list.length) {
         setError("没有匹配的候选名。试着放宽笔画范围或允许中吉。");
       }
     } catch (e) {
-      setError(`生成失败：${(e as Error).message}`);
+      setError(`生成失败：${e instanceof Error ? e.message : "请稍后重试"}`);
     } finally {
+      generatingRef.current = false;
       setGenerating(false);
     }
   }
 
-  async function checkExistingName() {
-    if (detailInput.length !== 3) {
-      setError("请输入 3 个汉字（单姓 + 双字名）");
-      return;
-    }
+  async function queryDetail(name: string) {
+    if (detailBusyRef.current) return;
+    detailBusyRef.current = true;
+    setDetailLoading(true);
     setError("");
     try {
       let r: WugeResult;
       try {
-        r = await lookupName(detailInput);
+        r = await lookupName(name);
       } catch {
         // 后端不可用时，前端用 calcWuge 兜底（仅三才五格，无出处）
-        const w = calcWuge(detailInput);
+        const w = calcWuge(name);
         r = {
           name: w.name,
           strokes: w.strokes,
@@ -143,9 +167,24 @@ export default function Naming() {
         };
       }
       setSelected(r);
+      triggerCultureFx("brush", {
+        text: r.name,
+        subtitle: "诗书取名 · 三才五格",
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "查询失败");
+    } finally {
+      detailBusyRef.current = false;
+      setDetailLoading(false);
     }
+  }
+
+  async function checkExistingName() {
+    if (detailInput.length !== 3) {
+      setError("请输入 3 个汉字（单姓 + 双字名）");
+      return;
+    }
+    await queryDetail(detailInput);
   }
 
   function exportPdf() {
@@ -165,33 +204,26 @@ export default function Naming() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <header className="mb-6">
-        <div className="console-label mb-2 flex items-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // CHINESE NAMING
-        </div>
-        <h1 className="console-title text-2xl">
-          <span className="seq">SYS.08</span>起名 · 三才五格
-        </h1>
-        <p className="mt-2 text-sm text-paper-400">
-          基于 PiPiName 算法（<b className="text-gold-300">单姓双字名</b> + 三才五格大吉筛选 + 古诗文/常见姓名库）。
-          全量数据已构建为本地 SQLite 索引（<code className="rounded bg-ink-800 px-1">pipiname.sqlite3</code>）：
-          48 万句诗经/楚辞/论语/周易/唐诗/宋诗/宋词 + 29 万真实姓名 + 82 万候选名。
+      <ClassicalPageHeader
+        title="诗书起名"
+        kicker="女诗经 · 男楚辞 · 文论语 · 武周易"
+        sealText="名"
+        subtitle="单姓双字名 · 三才五格大吉筛选 · 取自诗经楚辞与唐诗宋词，兼参音律字形。"
+        tags={["三才五格", "诗书出处", "姓氏笔画"]}
+      />
+      {dbInfo && (
+        <p className={`-mt-3 mb-6 text-center font-song text-xs ${dbInfo.ok ? "text-jade-400" : "text-cinnabar-400"}`}>
+          {dbInfo.msg}
         </p>
-        {dbInfo && (
-          <p className={`mt-1 text-[11px] ${dbInfo.ok ? "text-jade-400" : "text-cinnabar-400"}`}>
-            <Database className="mr-1 inline h-3 w-3" />{dbInfo.msg}
-          </p>
-        )}
-      </header>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
         <div className="space-y-5">
           {/* 输入区 */}
-          <div className="card-xuan space-y-4 p-5">
+          <div className="card-xuan space-y-4 rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className="block">
-                <span className="console-label mb-1 block">SURNAME · 姓氏</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">姓氏</span>
                 <input
                   className="input-xuan w-full text-2xl text-center"
                   maxLength={1}
@@ -213,7 +245,7 @@ export default function Naming() {
                 </div>
               </label>
               <label className="block">
-                <span className="console-label mb-1 block">GENDER · 性别</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">性别倾向</span>
                 <select className="input-xuan w-full" value={gender} onChange={(e) => setGender(e.target.value as "" | "男" | "女")}>
                   <option value="">不限</option>
                   <option value="男">男</option>
@@ -221,7 +253,7 @@ export default function Naming() {
                 </select>
               </label>
               <label className="block">
-                <span className="console-label mb-1 block">COUNT · 候选数</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">候选之数</span>
                 <select className="input-xuan w-full" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
                   <option value={20}>20 条</option>
                   <option value={60}>60 条</option>
@@ -232,14 +264,14 @@ export default function Naming() {
             </div>
 
             <div>
-              <span className="console-label mb-2 block">SOURCE · 来源词库</span>
+              <span className="font-song text-xs tracking-wider mb-2 block">典籍出处</span>
               <div className="flex flex-wrap gap-1.5">
                 {SOURCE_OPTIONS.map((s) => (
                   <button
                     key={s.id}
                     type="button"
                     onClick={() => setSource(s.id)}
-                    className={`rounded-full px-3 py-1 text-xs transition-all ${
+                    className={`rounded-sm px-3 py-1 font-song text-xs transition-all ${
                       source === s.id
                         ? "border border-gold-500 bg-gold-500/15 text-gold-300"
                         : "border border-gold-500/20 text-paper-300 hover:border-gold-500/50 hover:text-gold-300"
@@ -254,7 +286,7 @@ export default function Naming() {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className="block">
-                <span className="console-label mb-1 block">MIN STROKE · 最小笔画</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">最少笔画</span>
                 <input
                   type="number"
                   min={1}
@@ -265,7 +297,7 @@ export default function Naming() {
                 />
               </label>
               <label className="block">
-                <span className="console-label mb-1 block">MAX STROKE · 最大笔画</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">最多笔画</span>
                 <input
                   type="number"
                   min={1}
@@ -276,7 +308,7 @@ export default function Naming() {
                 />
               </label>
               <label className="block">
-                <span className="console-label mb-1 block">DISLIKE · 忌用字</span>
+                <span className="font-song text-xs tracking-wider mb-1 block">忌用字</span>
                 <input
                   className="input-xuan w-full"
                   value={dislike}
@@ -297,9 +329,9 @@ export default function Naming() {
             </label>
 
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={doGenerate} disabled={generating} className="btn-gold !px-4 !py-2 text-sm">
-                {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                开始起名
+              <button type="button" onClick={doGenerate} disabled={generating} className="btn-gold rounded-sm !px-4 !py-2 text-sm">
+                <span aria-hidden className="font-kai text-base">{generating ? "…" : "诗"}</span>
+                {generating ? "笔墨推敲中…" : "赋诗取名"}
               </button>
               <button type="button" onClick={() => { setResults([]); setError(""); setSelected(null); }} className="btn-ghost !px-3 !py-2 text-sm">
                 <RefreshCw className="h-4 w-4" />清空
@@ -312,7 +344,7 @@ export default function Naming() {
             </div>
 
             {error && (
-              <p className="rounded border border-cinnabar-500/30 bg-cinnabar-500/10 px-3 py-2 text-xs text-cinnabar-300">
+              <p className="rounded-sm border border-cinnabar-500/30 bg-cinnabar-500/10 px-3 py-2 text-xs text-cinnabar-400">
                 <AlertCircle className="mr-1 inline h-3 w-3" />{error}
               </p>
             )}
@@ -320,19 +352,20 @@ export default function Naming() {
 
           {/* 候选结果 */}
           {results.length > 0 && (
-            <div className="card-xuan p-5">
-              <h3 className="console-title mb-3 text-sm">
-                <span className="seq">·</span>候选名（{results.length}）
+            <div className="card-xuan rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
+              <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-sm">
+                <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">·</span>候选名（{results.length}）
               </h3>
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {results.map((r, i) => (
                   <li key={i}>
                     <button
                       type="button"
-                      onClick={() => lookupName(r.fullName).then(setSelected).catch((e) => setError(e.message))}
+                      disabled={detailLoading}
+                      onClick={() => void queryDetail(r.fullName)}
                       className="group flex w-full items-start gap-3 rounded-lg border border-gold-500/15 bg-ink-900/40 p-3 text-left transition-all hover:border-gold-500/50 hover:bg-ink-800/60"
                     >
-                      <div className="text-2xl font-bold text-gold-300">{r.fullName}</div>
+                      <div className="font-kai text-2xl font-bold tracking-wider text-gold-200">{r.fullName}</div>
                       <div className="min-w-0 flex-1 text-xs">
                         <div className="flex items-center gap-2 text-paper-300">
                           <span className="rounded bg-gold-500/15 px-1.5 py-0.5 text-gold-300">
@@ -355,9 +388,9 @@ export default function Naming() {
 
         {/* 详情面板 */}
         <aside className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
-          <div className="card-xuan p-5">
-            <h3 className="console-title mb-3 text-sm">
-              <span className="seq">·</span>三才五格详解
+          <div className="card-xuan rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
+            <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-sm">
+              <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">·</span>三才五格详解
             </h3>
 
             {/* 手动查询 */}
@@ -369,15 +402,15 @@ export default function Naming() {
                 placeholder="如：李清照"
                 maxLength={3}
               />
-              <button type="button" onClick={checkExistingName} className="btn-ghost !px-3 !py-1.5 text-sm">
-                <Search className="h-4 w-4" />查
+              <button type="button" onClick={checkExistingName} disabled={detailLoading} className="btn-ghost !px-3 !py-1.5 text-sm disabled:opacity-50">
+                <Search className="h-4 w-4" />{detailLoading ? "查…" : "查"}
               </button>
             </div>
 
             {selected ? (
               <div className="anim-fade-up space-y-3">
                 <div className="text-center">
-                  <div className="text-3xl font-bold text-gold-300">{selected.name}</div>
+                  <div className="flex items-center justify-center gap-3"><span className="font-kai text-4xl font-bold tracking-[0.2em] text-gold-200">{selected.name}</span><SealStamp className="-rotate-6" size="sm">名</SealStamp></div>
                   <div className="mt-1 text-[11px] text-paper-400">
                     {selected.strokes[0]} + {selected.strokes[1]} + {selected.strokes[2]} ={" "}
                     {selected.strokes[0] + selected.strokes[1] + selected.strokes[2]} 画
@@ -392,8 +425,8 @@ export default function Naming() {
                   <Grid label="总格" item={selected.zong} />
                 </div>
 
-                <div className="rounded-md border border-gold-500/20 bg-ink-900/40 p-3">
-                  <div className="console-label mb-1">SAN CAI · 三才</div>
+                <div className="rounded-sm border border-gold-500/20 bg-ink-900/40 p-3">
+                  <div className="font-song text-xs tracking-wider mb-1">三才配置</div>
                   <div className="flex items-center justify-between">
                     <div className="text-sm font-bold">
                       {selected.sancai.split("").map((c, i) => (
@@ -412,21 +445,19 @@ export default function Naming() {
 
                 {selected.resources.length > 0 && (
                   <div>
-                    <div className="console-label mb-1.5">SOURCE · 名源</div>
+                    <div className="font-song text-xs tracking-wider mb-1.5">名源典故</div>
                     <ul className="space-y-1.5">
                       {selected.resources.map((r, i) => {
                         const sid = r.source_type as SourceId;
                         return (
                           <li key={i} className="rounded border border-gold-500/15 bg-ink-900/30 p-2 text-xs">
                             <div className="flex items-center gap-1.5">
-                              <span className="rounded bg-gold-500/15 px-1.5 py-0.5 text-gold-300">
-                                {SOURCE_LABELS[sid] ?? r.source_type}
-                              </span>
-                              {r.title && <span className="text-paper-300">{r.title}</span>}
+                              <span className="rounded-sm border border-cinnabar-500/35 bg-cinnabar-500/10 px-1.5 py-0.5 font-kai text-cinnabar-400">《{SOURCE_LABELS[sid] ?? r.source_type}》</span>
+                              {r.title && <span className="font-song text-paper-200">{r.title}</span>}
                             </div>
                             {r.author && <div className="mt-0.5 text-paper-400">{r.author}</div>}
                             {r.sentence && (
-                              <blockquote className="mt-1 border-l-2 border-gold-500/30 pl-2 text-paper-200">
+                              <blockquote className="mt-1.5 border-l-2 border-cinnabar-500/70 bg-cinnabar-500/[0.03] py-1 pl-2.5 font-kai text-paper-100">
                                 {r.sentence}
                               </blockquote>
                             )}
@@ -445,9 +476,9 @@ export default function Naming() {
           </div>
 
           {/* 词库统计 */}
-          <div className="card-xuan mt-4 p-5">
-            <h3 className="console-title mb-2 text-sm">
-              <span className="seq">·</span>本地词库（pipiname.sqlite3）
+          <div className="card-xuan mt-4 rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
+            <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
+              <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">·</span>典籍词库辑录
             </h3>
             <div className="space-y-1 text-xs text-paper-300">
               <div className="flex items-center justify-between">
@@ -472,7 +503,7 @@ export default function Naming() {
               </div>
             </div>
             <p className="mt-2 text-[10px] text-paper-500">
-              数据源自 chinese-poetry（CC-BY-SA）与 wainshine/Chinese-Names-Corpus
+              语料辑自古籍诗词整理本与公开姓名语料
             </p>
           </div>
         </aside>
@@ -484,13 +515,9 @@ export default function Naming() {
 function Grid({ label, item }: { label: string; item: { value: number; kind: string } }) {
   return (
     <div className={`rounded border px-1.5 py-1.5 ${GRID_COLOR[item.kind] ?? GRID_COLOR[""]}`}>
-      <div className="console-label">{label}</div>
+      <div className="font-song text-xs tracking-wider">{label}</div>
       <div className="text-base font-bold">{item.value}</div>
       <div className="text-[9px] opacity-70">{item.kind || "—"}</div>
     </div>
   );
-}
-
-function Loader2({ className }: { className?: string }) {
-  return <RefreshCw className={className} />;
 }

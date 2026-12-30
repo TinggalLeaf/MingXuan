@@ -32,17 +32,17 @@ export default function HouseTable({ data }: HouseTableProps) {
 
   return (
     <div className="panel-console p-4 sm:p-5">
-      <h3 className="console-title mb-3 text-base">
-        <span className="seq">03</span>十二宫位
+      <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-base">
+        <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>十二宫位
       </h3>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[400px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-gold-500/30 text-paper-400">
-              <th className="console-label py-2 pr-2 text-left">宫</th>
-              <th className="console-label py-2 pr-2 text-left">主题</th>
-              <th className="console-label py-2 pr-2 text-left">星座</th>
-              <th className="console-label py-2 pr-2 text-left">度数</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">宫</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">主题</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">星座</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">度数</th>
             </tr>
           </thead>
           <tbody>
@@ -60,7 +60,7 @@ export default function HouseTable({ data }: HouseTableProps) {
                   <span className="mr-1">{SIGN_GLYPH[h.sign] ?? ""}</span>
                   {h.sign}
                 </td>
-                <td className="py-1.5 pr-2 console-value text-paper-300">
+                <td className="py-1.5 pr-2 font-song text-paper-300">
                   {h.degree}°{h.minute.toString().padStart(2, "0")}′
                 </td>
               </tr>

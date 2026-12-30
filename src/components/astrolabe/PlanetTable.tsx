@@ -14,18 +14,18 @@ const SIGN_GLYPH: Record<string, string> = {
 export default function PlanetTable({ data }: PlanetTableProps) {
   return (
     <div className="panel-console p-4 sm:p-5">
-      <h3 className="console-title mb-3 text-base">
-        <span className="seq">02</span>行星位置
+      <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-base">
+        <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>行星位置
       </h3>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[400px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-gold-500/30 text-paper-400">
-              <th className="console-label py-2 pr-2 text-left">星体</th>
-              <th className="console-label py-2 pr-2 text-left">星座</th>
-              <th className="console-label py-2 pr-2 text-left">度数</th>
-              <th className="console-label py-2 pr-2 text-left">宫位</th>
-              <th className="console-label py-2 pr-2 text-left">状态</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">星体</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">星座</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">度数</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">宫位</th>
+              <th className="font-song text-xs tracking-wider py-2 pr-2 text-left">状态</th>
             </tr>
           </thead>
           <tbody>
@@ -40,10 +40,10 @@ export default function PlanetTable({ data }: PlanetTableProps) {
                   <span className="mr-1">{SIGN_GLYPH[p.sign] ?? ""}</span>
                   {p.sign}
                 </td>
-                <td className="py-1.5 pr-2 console-value text-paper-300">
+                <td className="py-1.5 pr-2 font-song text-paper-300">
                   {p.degree}°{p.minute.toString().padStart(2, "0")}′
                 </td>
-                <td className="py-1.5 pr-2 text-paper-300">第 <span className="console-value">{p.house}</span> 宫</td>
+                <td className="py-1.5 pr-2 text-paper-300">第 <span className="font-song">{p.house}</span> 宫</td>
                 <td className="py-1.5 pr-2">
                   {p.retrograde ? (
                     <span className="seal text-[10px]">逆行</span>

@@ -13,7 +13,7 @@ export interface RevealProps {
   className?: string;
   /** 只触发一次（默认 true） */
   once?: boolean;
-  /** 触发阈值（默认 0.12） */
+  /** 触发阈值（默认 0.01，入视口即触发） */
   threshold?: number;
 }
 
@@ -27,7 +27,7 @@ export default function Reveal({
   delay = 0,
   className = "",
   once = true,
-  threshold = 0.12,
+  threshold = 0.01,
 }: RevealProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
@@ -50,7 +50,7 @@ export default function Reveal({
           }
         }
       },
-      { threshold, rootMargin: "0px 0px -6% 0px" }
+      { threshold, rootMargin: "0px 0px 40px 0px" }
     );
     io.observe(el);
     return () => io.disconnect();

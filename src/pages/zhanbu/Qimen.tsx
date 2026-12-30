@@ -1,6 +1,8 @@
 import Title from "@/components/Title";
 import { useState } from "react";
-import { Sparkles, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, toCnNum } from "@/components/classical/Ornament";
 import { generateQimen } from "mingyu-core/divination/qimen";
 import type { QimenMethod } from "mingyu-core/divination/qimen";
 import type { QimenScope, QimenData } from "mingyu-core";
@@ -13,7 +15,6 @@ import MethodChips from "@/components/divination/MethodChips";
 import ResultCard from "@/components/divination/ResultCard";
 import ErrorBox from "@/components/divination/ErrorBox";
 import Disclaimer from "@/components/divination/Disclaimer";
-import CharsRise from "@/components/motion/CharsRise";
 import AiInterpret from "@/components/ai/AiInterpret";
 import TermTip from "@/components/common/TermTip";
 import { QIMEN_EXPLAIN, explainOf } from "@/lib/explain-divination";
@@ -96,6 +97,10 @@ function QimenClient() {
       const date = buildDate(customDate);
       const result = generateQimen(date, method, scope, juMethod);
       setData(result);
+      triggerCultureFx("bagua", {
+        text: `${result.isYangDun ? "阳遁" : "阴遁"}${toCnNum(result.juShu)}局`,
+        subtitle: `奇门遁甲 · ${scopeLabel(result.scope)} · 值符${result.zhiFu}`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "排盘失败，请重试");
       setData(null);
@@ -112,18 +117,13 @@ function QimenClient() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-12 sm:px-6">
-      <header className="mb-2 pt-12 text-center">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // QIMEN
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-bold text-gold-300">
-          <CharsRise text="奇门遁甲" step={110} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-center text-sm text-paper-400">
-          九宫四盘 · 值符值使 · 格局应期
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="奇门遁甲"
+        kicker="三式之首 · 九宫四盘"
+        sealText="遁"
+        subtitle="九宫四盘 · 值符值使 · 格局应期"
+        tags={["洛书九宫", "值符值使", "八门九星"]}
+      />
 
       <QuestionInput
         question={question}
@@ -160,8 +160,8 @@ function QimenClient() {
           onClick={onDivine}
           disabled={busy}
         >
-          <Sparkles className="h-4 w-4" />
-          {busy ? "排盘中…" : data ? "重新排盘" : "起局"}
+          <span aria-hidden className="font-song text-base leading-none">☰</span>
+          {busy ? "布盘推演中…" : data ? "重新起局" : "排局演遁"}
         </button>
         {data && (
           <button type="button" className="btn-ghost text-sm" onClick={onReset}>
@@ -202,7 +202,7 @@ function QimenResult({
   return (
     <>
       <ResultCard
-        title={`${data.isYangDun ? "阳遁" : "阴遁"} ${data.juShu}局 · ${scopeLabel(data.scope)}奇门`}
+        title={`${data.isYangDun ? "阳遁" : "阴遁"}${toCnNum(data.juShu)}局 · ${scopeLabel(data.scope)}奇门`}
         subtitle={
           <>
             {question && <span className="mr-2">所问：{question}</span>}
@@ -225,7 +225,7 @@ function QimenResult({
               {data.zhiShi}
             </span>
             <span className="rounded border border-paper-500/30 bg-ink-900/40 px-2 py-0.5 text-[11px] text-paper-300">
-              {data.method ?? "zhuanpan"} · {data.juMethod ?? "chaibu"}
+              {data.method === "feipan" ? "飞盘" : "转盘"} · {data.juMethod === "zhirun" ? "置闰" : "拆补"}
             </span>
           </>
         }
@@ -241,7 +241,7 @@ function QimenResult({
       <ResultCard title="九宫四盘" subtitle="天盘、地盘、九星、八门、八神">
         <div
           key={data.timestamp}
-          className="hud-frame hud-scan relative grid grid-cols-3 gap-1 rounded-xl border border-gold-500/20 bg-ink-950 p-2 sm:gap-2 sm:p-3"
+          className="relative grid grid-cols-3 gap-px rounded-none border-2 border-gold-500/45 bg-gold-500/30 outline outline-1 outline-offset-4 outline-gold-500/20"
         >
           {Array.from({ length: 9 }).map((_, idx) => {
             const gong = Object.keys(PALACE_POS).find(
@@ -402,6 +402,13 @@ function QimenResult({
   );
 }
 
+function doorTone(door: string): string {
+  if (/[开休生]/.test(door)) return "text-jade-400";
+  if (/[景]/.test(door)) return "text-gold-300";
+  if (/[死惊]/.test(door)) return "text-cinnabar-400";
+  return "text-paper-200";
+}
+
 function PalaceCell({
   cell,
   isVoid,
@@ -422,61 +429,58 @@ function PalaceCell({
     | undefined;
   isVoid: boolean;
   isHorse: boolean;
-  /** 入场级联延迟（ms，按洛书序） */
   delay?: number;
 }) {
   if (!cell) {
     return (
       <div
-        className="anim-scale-in aspect-square rounded-lg border border-dashed border-gold-500/15 bg-ink-900/30 p-2 text-center text-[10px] text-paper-500"
+        className="anim-scale-in flex min-h-[132px] flex-col items-center justify-center bg-ink-950 p-2 text-center font-song text-xs text-paper-400"
         style={{ animationDelay: `${delay}ms` }}
       >
-        中宫寄宫
+        中宫寄坤
       </div>
     );
   }
   return (
     <div
-      className={`anim-scale-in aspect-square rounded-lg border p-1.5 sm:p-2 ${
-        cell.gong === 5
-          ? "border-gold-500/40 bg-gold-500/10"
-          : "border-gold-500/20 bg-ink-900/60"
-      } relative overflow-hidden`}
+      className={`anim-scale-in relative min-h-[132px] p-2 font-song sm:p-2.5 ${
+        cell.gong === 5 ? "bg-[#241c11]" : "bg-ink-900"
+      }`}
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className="absolute right-1 top-1 text-[10px] font-bold text-gold-300">
-        {cell.gong} · {cell.name}
+      <div className="flex items-center justify-between text-[10px] text-paper-400">
+        <span>{cell.direction}</span>
+        <span className="flex items-center gap-1 text-cinnabar-400">
+          {isVoid && <span title="旬空">空</span>}
+          {isHorse && <span title="驿马" className="text-jade-400">马</span>}
+        </span>
       </div>
-      <div className="absolute left-1 top-1 text-[10px] text-paper-500">
-        {cell.direction}
+      <div className="mt-0.5 flex items-center justify-center gap-1.5 border-b border-gold-500/15 pb-1">
+        <span className="text-xs font-bold tracking-widest text-gold-200">
+          {toCnNum(cell.gong)}宫 · {cell.name}
+        </span>
       </div>
-      {isVoid && (
-        <span className="absolute right-1 top-4 text-[9px] text-cinnabar-400">空</span>
-      )}
-      {isHorse && (
-        <span className="absolute right-1 top-4 text-[9px] text-jade-400">马</span>
-      )}
-      <div className="mt-4 space-y-1 text-[11px]">
+      <div className="mt-1.5 space-y-1 text-[11px]">
         <div className="flex items-center justify-between">
-          <span className="text-paper-500">天盘</span>
-          <span className="font-bold text-paper-100">
+          <span className="text-[10px] text-paper-500">天</span>
+          <span className="font-bold text-gold-200">
             {cell.tianPan.stem} ·{" "}
             <TermTip term={cell.tianPan.star} text={explainOf(QIMEN_EXPLAIN, cell.tianPan.star)} />
           </span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-paper-500">地盘</span>
+          <span className="text-[10px] text-paper-500">地</span>
           <span className="font-bold text-paper-200">{cell.diPan.stem}</span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-paper-500">八门</span>
-          <span className="font-bold text-jade-400">
+          <span className="text-[10px] text-paper-500">门</span>
+          <span className={`font-bold ${doorTone(cell.renPan.door)}`}>
             <TermTip term={cell.renPan.door} text={explainOf(QIMEN_EXPLAIN, cell.renPan.door)} />
           </span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-paper-500">八神</span>
-          <span className="font-bold text-cinnabar-400">
+          <span className="text-[10px] text-paper-500">神</span>
+          <span className="font-bold text-cinnabar-400/90">
             <TermTip term={cell.shenPan.god} text={explainOf(QIMEN_EXPLAIN, cell.shenPan.god)} />
           </span>
         </div>

@@ -4,7 +4,8 @@ import type { BirthProfile, AstrolabeData, AstrolabeBirthInput } from "mingyu-co
 import { birthProfileToAstrolabeInput } from "mingyu-core";
 import { generateAstrolabe } from "mingyu-core/divination/astrolabe";
 import BirthForm from "@/components/birth/BirthForm";
-import CharsRise from "@/components/motion/CharsRise";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
 import Reveal from "@/components/motion/Reveal";
 import AstrolabeWheel from "@/components/astrolabe/AstrolabeWheel";
 import PlanetTable from "@/components/astrolabe/PlanetTable";
@@ -42,6 +43,11 @@ function AstrolabeClient() {
       const input: AstrolabeBirthInput = birthProfileToAstrolabeInput(merged);
       const data = generateAstrolabe(input);
       setResult(data);
+      const sun = data.planets.find((pt) => pt.name === "太阳");
+      triggerCultureFx("stars", {
+        text: "西洋星盘",
+        subtitle: `太阳${sun?.formatted ?? "星曜"} · 黄道十二宫`,
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(`排盘失败：${msg}`);
@@ -57,18 +63,13 @@ function AstrolabeClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-      <header className="mb-8 text-center sm:mb-10">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // ASTROLABE
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-black text-paper-50 sm:text-4xl">
-          <CharsRise text="西洋星盘" step={140} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-paper-300 sm:text-base">
-          Placidus 宫位制 · 十大星体相位 · 元素模式分布
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="西洋星盘"
+        kicker="黄道十二宫 · 星曜运行"
+        sealText="辰"
+        subtitle="普拉西德宫位制 · 十大星体相位 · 元素模式分布"
+        tags={["行星宫位", "相位行运", "黄道十二宫"]}
+      />
 
       {!result && (
         <div className="mx-auto max-w-2xl space-y-4">
@@ -93,7 +94,7 @@ function AstrolabeClient() {
 
       {result && (
         <div className="anim-fade-up space-y-6">
-          <div className="console-label">MINGXUAN // ASTROLABE · RESULT</div>
+          <CloudDivider label="本命星盘" glyph="☉" />
           <Reveal variant="up">
             <AstrolabeSummary data={result} />
           </Reveal>
@@ -106,7 +107,7 @@ function AstrolabeClient() {
                 <HouseTable data={result} />
               </Reveal>
             </div>
-            <Reveal variant="scale" delay={150} className="hud-frame">
+            <Reveal variant="scale" delay={150} className="">
               <AstrolabeWheel data={result} />
             </Reveal>
           </div>

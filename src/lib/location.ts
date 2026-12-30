@@ -7,10 +7,12 @@
  *
  * 无 API Key / 网络失败 → 自动降级到内置 CITY_DB（覆盖 ~150 个常用市/区）。
  *
- * API Key 持久化到 localStorage（"mingxuan.location.key"），用户自行申请。
+ * API Key 通过 storage.ts 持久化（key 为 "mingxuan.location.key"，兼容迁移旧 "mingxuan.location"），用户自行申请。
  * 高德申请：https://lbs.amap.com/dev/key/app  (Web 端 / JS API Key)
  * 百度申请：https://lbsyun.baidu.com/apiconsole/key
  */
+
+import { storageGet, storageRemove, storageSet } from "@/lib/storage";
 
 export type LocationProvider = "amap" | "baidu" | "local";
 
@@ -31,7 +33,8 @@ export interface LocationResult {
   raw?: unknown;
 }
 
-const LS_KEY = "mingxuan.location";
+const LS_KEY = "mingxuan.location.key";
+const LEGACY_LS_KEY = "mingxuan.location";
 const TIMEOUT = 10000;
 
 export interface LocationConfig {
@@ -42,18 +45,24 @@ export interface LocationConfig {
 }
 
 export function loadLocationConfig(): LocationConfig {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (raw) return { provider: "local", apiKey: "", ...JSON.parse(raw) };
-  } catch { /* ignore */ }
-  return { provider: "local", apiKey: "" };
+  const raw = storageGet<unknown>(LS_KEY, null) ?? storageGet<unknown>(LEGACY_LS_KEY, null);
+  const out: LocationConfig = { provider: "local", apiKey: "" };
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const r = raw as Partial<LocationConfig>;
+    if (r.provider === "amap" || r.provider === "baidu" || r.provider === "local") out.provider = r.provider;
+    if (typeof r.apiKey === "string") out.apiKey = r.apiKey;
+    if (typeof r.security === "string") out.security = r.security;
+  }
+  if (storageGet<unknown>(LS_KEY, null) === null && storageGet<unknown>(LEGACY_LS_KEY, null) !== null) {
+    storageSet(LS_KEY, out);
+    storageRemove(LEGACY_LS_KEY);
+  }
+  return out;
 }
 
 export function saveLocationConfig(cfg: LocationConfig) {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(cfg));
-    window.dispatchEvent(new CustomEvent("mx-location-config-changed"));
-  } catch { /* ignore */ }
+  storageSet(LS_KEY, cfg);
+  window.dispatchEvent(new CustomEvent("mx-location-config-changed"));
 }
 
 // ===== 高德地图 =====

@@ -1,9 +1,5 @@
 import type { ReactNode } from "react";
 
-/**
- * 术数模块操作条：年份输入 + 主按钮。
- * 默认当前年，可被父级 controlled 覆盖。
- */
 export interface ActionBarProps {
   year: number;
   onYearChange: (year: number) => void;
@@ -12,6 +8,7 @@ export interface ActionBarProps {
   submitLabel?: string;
   yearRange?: { min: number; max: number };
   extra?: ReactNode;
+  loadingLabel?: string;
 }
 
 export default function ActionBar({
@@ -19,7 +16,8 @@ export default function ActionBar({
   onYearChange,
   onSubmit,
   loading,
-  submitLabel = "起卦推演",
+  submitLabel = "起课推演",
+  loadingLabel = "布盘推演中…",
   yearRange,
   extra,
 }: ActionBarProps) {
@@ -27,9 +25,12 @@ export default function ActionBar({
   const max = yearRange?.max ?? 2100;
 
   return (
-    <section className="anim-fade-up panel-console mx-auto mt-2 flex max-w-5xl flex-col items-stretch gap-3 px-5 py-4 sm:flex-row sm:items-center sm:px-6" style={{ animationDelay: "180ms" }}>
-      <label className="flex items-center gap-2 text-sm text-paper-300">
-        <span className="console-label shrink-0">YEAR · 年份</span>
+    <section
+      className="card-xuan anim-fade-up relative mx-auto mt-2 flex max-w-5xl flex-col items-stretch gap-3 rounded-sm px-5 py-4 outline outline-1 outline-offset-[-5px] outline-gold-500/15 sm:flex-row sm:items-center sm:px-6"
+      style={{ animationDelay: "180ms" }}
+    >
+      <label className="flex items-center gap-2 font-song text-sm text-paper-200">
+        <span className="shrink-0 text-xs tracking-widest text-gold-300">流年干支</span>
         <input
           type="number"
           min={min}
@@ -39,19 +40,19 @@ export default function ActionBar({
             const v = Number(e.target.value);
             if (Number.isFinite(v)) onYearChange(Math.max(min, Math.min(max, Math.round(v))));
           }}
-          className="input-xuan w-28 text-center font-mono"
+          className="input-xuan w-28 rounded-sm text-center tabular-nums"
         />
-        <span className="console-label text-paper-500">公元年</span>
+        <span className="text-xs text-paper-400">公元年份</span>
       </label>
       {extra}
       <div className="flex-1" />
       <button
         type="button"
-        className="btn-gold"
+        className="btn-gold rounded-sm"
         disabled={loading}
         onClick={onSubmit}
       >
-        {loading ? "推演中…" : submitLabel}
+        {loading ? loadingLabel : submitLabel}
       </button>
     </section>
   );

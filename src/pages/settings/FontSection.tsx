@@ -133,7 +133,7 @@ export default function FontSection({ settings, update }: SectionProps) {
             <br />
             <span className="text-gold-300">The quick brown fox jumps over the lazy dog.</span>
             <br />
-            <span className="text-cyber-300 font-mono">0123456789 · 子丑寅卯辰巳午未申酉戌亥</span>
+            <span className="text-gold-300 tabular-nums">一二三四五六七八九十 · 子丑寅卯辰巳午未申酉戌亥</span>
           </p>
           <p className="mt-2 text-xs text-paper-500">
             预览：中英文 / 干支 / 数字 / 标点。修改任一项后，渲染立即更新。

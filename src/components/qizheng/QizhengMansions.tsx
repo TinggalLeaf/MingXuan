@@ -32,8 +32,8 @@ export default function QizhengMansions({ stars }: QizhengMansionsProps) {
   return (
     <div className="panel-console p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="console-title text-base">
-          <span className="seq">04</span>二十八宿界
+        <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-base">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其四</span>二十八宿界
         </h3>
         <button
           type="button"
@@ -53,7 +53,7 @@ export default function QizhengMansions({ stars }: QizhengMansionsProps) {
           >
             <div className="mb-2 flex items-center justify-between">
               <span className="text-sm font-bold text-gold-300">{group}</span>
-              <span className="console-value text-[10px]">{xiuList.length} 宿</span>
+              <span className="font-song text-[10px]">{xiuList.length} 宿</span>
             </div>
             <div className="grid grid-cols-7 gap-1">
               {xiuList.map((x) => {
@@ -95,10 +95,10 @@ export default function QizhengMansions({ stars }: QizhengMansionsProps) {
           <table className="w-full border-collapse text-xs">
             <thead className="sticky top-0 bg-ink-900">
               <tr className="border-b border-gold-500/30 text-paper-400">
-                <th className="console-label py-1.5 px-2 text-left">宿</th>
-                <th className="console-label py-1.5 px-2 text-left">距星</th>
-                <th className="console-label py-1.5 px-2 text-left">赤经 (J2000)</th>
-                <th className="console-label py-1.5 px-2 text-left">赤纬 (J2000)</th>
+                <th className="font-song text-xs tracking-wider py-1.5 px-2 text-left">宿</th>
+                <th className="font-song text-xs tracking-wider py-1.5 px-2 text-left">距星</th>
+                <th className="font-song text-xs tracking-wider py-1.5 px-2 text-left">赤经 (J2000)</th>
+                <th className="font-song text-xs tracking-wider py-1.5 px-2 text-left">赤纬 (J2000)</th>
               </tr>
             </thead>
             <tbody>
@@ -106,10 +106,10 @@ export default function QizhengMansions({ stars }: QizhengMansionsProps) {
                 <tr key={m.mansion} className="border-b border-gold-500/10 hover:bg-gold-500/5">
                   <td className="py-1 px-2 font-bold text-paper-200">{m.mansion}</td>
                   <td className="py-1 px-2 text-paper-300">{m.simbadId || "—"}</td>
-                  <td className="py-1 px-2 console-value text-paper-300">
+                  <td className="py-1 px-2 font-song text-paper-300">
                     {typeof m.raJ2000Degrees === "number" ? `${m.raJ2000Degrees.toFixed(3)}°` : "—"}
                   </td>
-                  <td className="py-1 px-2 console-value text-paper-300">
+                  <td className="py-1 px-2 font-song text-paper-300">
                     {typeof m.decJ2000Degrees === "number" ? `${m.decJ2000Degrees.toFixed(3)}°` : "—"}
                   </td>
                 </tr>

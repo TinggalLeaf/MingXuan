@@ -20,11 +20,18 @@ describe("loadSettings", () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
   });
 
-  it("与已存数据合并（缺失字段用默认补齐）", () => {
+  it("与已存数据合并（缺失字段用默认补齐）并校验非法字段", () => {
     localStorage.setItem("mingxuan.settings", JSON.stringify({ themeMode: "light" }));
     const s = loadSettings();
     expect(s.themeMode).toBe("light");
     expect(s.fontFamily).toBe(DEFAULT_SETTINGS.fontFamily);
+
+    localStorage.setItem("mingxuan.settings", JSON.stringify({ themeMode: "neon", fontScale: 9 }));
+    const fixed = loadSettings();
+    expect(fixed.themeMode).toBe("dark");
+    expect(fixed.fontScale).toBe(1.3);
+    localStorage.setItem("mingxuan.settings", JSON.stringify({ fontScale: 0.5 }));
+    expect(loadSettings().fontScale).toBe(0.85);
   });
 });
 

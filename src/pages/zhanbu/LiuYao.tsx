@@ -1,6 +1,8 @@
 import Title from "@/components/Title";
 import { useMemo, useState } from "react";
-import { Sparkles, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
 import { generateLiuyao } from "mingyu-core/divination/liuyao";
 import type { LiuyaoData } from "mingyu-core";
 import type {
@@ -16,7 +18,6 @@ import ResultCard from "@/components/divination/ResultCard";
 import ErrorBox from "@/components/divination/ErrorBox";
 import Disclaimer from "@/components/divination/Disclaimer";
 import WuxingChar from "@/components/divination/WuxingChar";
-import CharsRise from "@/components/motion/CharsRise";
 import AiInterpret from "@/components/ai/AiInterpret";
 import TermTip from "@/components/common/TermTip";
 import { LIUYAO_EXPLAIN, explainOf } from "@/lib/explain-divination";
@@ -75,6 +76,10 @@ function LiuYaoClient() {
       }
       const result = generateLiuyao(date, options);
       setData(result);
+      triggerCultureFx("bagua", {
+        text: result.originalName,
+        subtitle: result.changedName ? `之 ${result.changedName} · ${result.palace.name}宫` : `${result.palace.name}宫 · 六爻成卦`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "起卦失败，请重试");
       setData(null);
@@ -108,7 +113,12 @@ function LiuYaoClient() {
                   method: "coins",
                   coinThrows,
                 };
-                setData(generateLiuyao(date, opts));
+                const res = generateLiuyao(date, opts);
+                setData(res);
+                triggerCultureFx("bagua", {
+                  text: res.originalName,
+                  subtitle: res.changedName ? `之 ${res.changedName} · ${res.palace.name}宫` : `${res.palace.name}宫 · 六爻成卦`,
+                });
               } catch (e) {
                 setError(e instanceof Error ? e.message : "起卦失败");
               } finally {
@@ -126,18 +136,13 @@ function LiuYaoClient() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-12 sm:px-6">
-      <header className="mb-2 pt-12 text-center">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // LIUYAO
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-bold text-gold-300">
-          <CharsRise text="六爻纳甲" step={110} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-center text-sm text-paper-400">
-          京房八宫 · 三钱起卦 · 用神生克
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="六爻纳甲"
+        kicker="京房八宫 · 三钱筮法"
+        sealText="易"
+        subtitle="京房八宫 · 三钱起卦 · 用神生克"
+        tags={["纳甲装卦", "世应六亲", "用神生克"]}
+      />
 
       <QuestionInput
         question={question}
@@ -169,8 +174,8 @@ function LiuYaoClient() {
           onClick={onDivine}
           disabled={!ready || busy}
         >
-          <Sparkles className="h-4 w-4" />
-          {busy ? "排盘中…" : data ? "重新排盘" : "起卦"}
+          <span aria-hidden className="font-song text-base leading-none">☯</span>
+          {busy ? "蓍草推演中…" : data ? "重新排盘" : "起卦成爻"}
         </button>
         {data && (
           <button type="button" className="btn-ghost text-sm" onClick={onReset}>
@@ -262,7 +267,7 @@ function LiuYaoResult({
               highlight="bian"
             />
           ) : (
-            <div className="panel-console flex items-center justify-center p-6 text-sm text-paper-500">
+            <div className="flex items-center justify-center rounded-sm border border-gold-500/15 bg-ink-900/40 p-6 font-song text-sm text-paper-400"><CloudDivider label="静卦无变" />
               无动爻，本卦即终卦
             </div>
           )}
@@ -405,7 +410,7 @@ function LiuYaoResult({
       {selected && (
         <ResultCard
           title="用神分析"
-          subtitle={`主题：${data.evidenceAnalysis?.topic ?? "general"} · 选定候选：${selected.label}`}
+          subtitle={`取用主题：${data.evidenceAnalysis?.topic && /[\u4e00-\u9fa5]/.test(data.evidenceAnalysis.topic) ? data.evidenceAnalysis.topic : "所问之事"} · 选定候选：${selected.label}`}
         >
           <p className="text-sm leading-relaxed text-paper-200">{selected.reason}</p>
           {selected.relative && (
@@ -512,7 +517,7 @@ function HexagramPanel({
   highlight: "ben" | "hu" | "bian";
 }) {
   return (
-    <div className="panel-console hud-frame p-4">
+    <div className="panel-console p-4">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-sm font-bold text-gold-300">{title}</h3>
         <span className="text-xs text-paper-400">{name}</span>

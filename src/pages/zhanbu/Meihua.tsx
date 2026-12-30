@@ -1,6 +1,8 @@
 import Title from "@/components/Title";
 import { useState } from "react";
-import { Sparkles, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader } from "@/components/classical/Ornament";
 import { generateMeihua } from "mingyu-core/divination/meihua";
 import type { MeihuaData, MeihuaDivinationMethod } from "mingyu-core";
 
@@ -10,7 +12,6 @@ import GuaLines from "@/components/divination/GuaView";
 import ResultCard from "@/components/divination/ResultCard";
 import ErrorBox from "@/components/divination/ErrorBox";
 import Disclaimer from "@/components/divination/Disclaimer";
-import CharsRise from "@/components/motion/CharsRise";
 import AiInterpret from "@/components/ai/AiInterpret";
 import TermTip from "@/components/common/TermTip";
 import { MEIHUA_EXPLAIN, explainOf } from "@/lib/explain-divination";
@@ -63,6 +64,10 @@ function MeihuaClient() {
       }
       const result = generateMeihua(date, settings);
       setData(result);
+      triggerCultureFx("petals", {
+        text: "梅花易数",
+        subtitle: `${result.mainHexagram.name} · 体${result.tiGua.element}用${result.yongGua.element} · 观梅占断`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "起卦失败，请重试");
       setData(null);
@@ -82,18 +87,13 @@ function MeihuaClient() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-12 sm:px-6">
-      <header className="mb-2 pt-12 text-center">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // MEIHUA
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-bold text-gold-300">
-          <CharsRise text="梅花易数" step={110} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-center text-sm text-paper-400">
-          邵雍心易 · 体用生克 · 互变参断
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="梅花易数"
+        kicker="邵雍心易 · 观物取象"
+        sealText="梅"
+        subtitle="邵雍心易 · 体用生克 · 互变参断"
+        tags={["体用生克", "互变参断", "万物皆数"]}
+      />
 
       <QuestionInput
         question={question}
@@ -113,7 +113,7 @@ function MeihuaClient() {
       />
 
       {method === "number" && (
-        <section className="panel-console hud-frame p-4 sm:p-6">
+        <section className="panel-console p-4 sm:p-6">
           <label className="text-xs tracking-widest text-paper-400">
             任意正整数（用于数字起卦）
           </label>
@@ -135,8 +135,8 @@ function MeihuaClient() {
           onClick={onDivine}
           disabled={!ready || busy}
         >
-          <Sparkles className="h-4 w-4" />
-          {busy ? "排盘中…" : data ? "重新排盘" : "起卦"}
+          <span aria-hidden className="font-song text-base leading-none">✿</span>
+          {busy ? "蓍草推演中…" : data ? "重新起卦" : "起卦观梅"}
         </button>
         {data && (
           <button type="button" className="btn-ghost text-sm" onClick={onReset}>
@@ -309,7 +309,7 @@ function GuaPanel({
   const lines = useHexLines(hexagram.upper, hexagram.lower);
   return (
     <div
-      className="panel-console hud-frame anim-fade-up p-4"
+      className="panel-console anim-fade-up p-4"
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className="mb-2 flex items-center justify-between">

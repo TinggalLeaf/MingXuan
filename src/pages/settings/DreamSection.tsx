@@ -35,18 +35,20 @@ export default function DreamSection() {
   }
 
   async function clearDreamDb() {
-    const ok = await confirmAction("清空本地周公解梦资料库？此操作不可撤销。", {
-      title: "清空资料库",
-      okLabel: "清空",
+    const ok = await confirmAction("清空自定义解梦条目、删除记录与解梦历史，并恢复纯净默认典籍？（收藏夹保留）", {
+      title: "重置资料库",
+      okLabel: "重置",
       danger: true,
     });
     if (!ok) return;
     setClearing(true);
     try {
-      localStorage.removeItem("mingxuan.dream.db");
-      localStorage.removeItem("mingxuan.dream.history");
-      window.dispatchEvent(new CustomEvent("mx-dream-changed"));
-      toast("已清空", "success");
+      const { resetDreamUserData, flushDreamStorage } = await import("@/lib/dream");
+      resetDreamUserData();
+      await flushDreamStorage().catch(() => {});
+      const { dbStats } = await import("@/lib/dream");
+      setStats(dbStats());
+      toast("资料库已恢复默认", "success");
     } finally {
       setClearing(false);
     }
@@ -76,13 +78,13 @@ export default function DreamSection() {
             打开解梦
           </button>
           <button type="button" className="btn-ghost !px-3 !py-1 text-xs hover:!border-cinnabar-500 hover:!text-cinnabar-400" onClick={clearDreamDb} disabled={clearing}>
-            <Trash2 className="h-3 w-3" />清空资料
+            <Trash2 className="h-3 w-3" />恢复默认库
           </button>
         </div>
       </div>
 
-      <p className="mt-4 rounded-lg border border-gold-500/15 bg-ink-900/40 p-3 text-[11px] leading-relaxed text-paper-500">
-        提示：首次进入「周公解梦」页时会自动从 jiemeng.net 拉取条目入库（爬取仅在 Tauri/服务端执行；浏览器端可手动导入 JSON）。
+      <p className="mt-4 rounded-sm border border-gold-500/15 bg-ink-900/40 p-3 text-xs leading-relaxed text-paper-500">
+        说明：内置典籍常驻内存随取随用，不落本地缓存；仅你的自定义导入、修改与解梦历史独立持久化保存，可在「通用」页导出全量备份。
       </p>
     </SectionCard>
   );

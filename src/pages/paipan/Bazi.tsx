@@ -6,7 +6,8 @@ import type { BaziChartResult } from "mingyu-core/bazi";
 import { calculateBaziFromBirthProfile } from "mingyu-core";
 
 import BirthForm from "@/components/birth/BirthForm";
-import CharsRise from "@/components/motion/CharsRise";
+import { triggerCultureFx } from "@/lib/culture-fx";
+import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
 import Reveal from "@/components/motion/Reveal";
 import HeaderCard from "@/components/bazi/HeaderCard";
 import PillarTable from "@/components/bazi/PillarTable";
@@ -42,6 +43,10 @@ function BaziClient() {
     try {
       const chart = calculateBaziFromBirthProfile(profile);
       setState({ chart, profile });
+      triggerCultureFx("brush", {
+        text: "四柱排盘",
+        subtitle: `${profile.gender === "female" ? "坤造" : "乾造"} · 日主${chart.dayMaster.gan} · ${chart.pillars.year.gan}${chart.pillars.year.zhi}年`,
+      });
     } catch (e) {
       const msg =
         e instanceof Error
@@ -63,18 +68,13 @@ function BaziClient() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       {/* 页头 */}
-      <header className="mb-8 text-center sm:mb-10">
-        <div className="anim-fade-down console-label mb-3 flex items-center justify-center gap-2">
-          <span className="hud-dot" />
-          MINGXUAN // BAZI
-        </div>
-        <h1 className="title-ornament justify-center text-3xl font-black text-paper-50 sm:text-4xl">
-          <CharsRise text="八字排盘" step={140} className="text-shimmer-gold" />
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-paper-300 sm:text-base">
-          以出生时刻定四柱五行，审视格局用神、流年大运与神煞空亡。
-        </p>
-      </header>
+      <ClassicalPageHeader
+        title="八字排盘"
+        kicker="子平四柱 · 天人合一"
+        sealText="命"
+        subtitle="以出生时刻定四柱五行，审视格局用神、流年大运与神煞空亡。"
+        tags={["四柱十神", "大运流年", "格局用神"]}
+      />
 
       {!state && (
         <div className="mx-auto max-w-2xl animate-fade-up">
@@ -98,18 +98,14 @@ function BaziClient() {
 
       {state && (
         <div className="anim-fade-up space-y-5 sm:space-y-6">
-          <div className="console-label">MINGXUAN // BAZI · RESULT</div>
+          <CloudDivider label="四柱命帖" />
           {/* 工具条 */}
           <div className="flex items-center justify-between">
-            <div className="console-label flex items-center gap-2">
-              <span className="hud-dot" />
-              <span className="console-value">
-                {state.profile.useTrueSolarTime ? "TRUE-SOLAR" : "STANDARD"}
-              </span>
-              <span className="mx-1 text-paper-600">·</span>
-              <span className="console-value">
-                {state.profile.calendarType === "lunar" ? "LUNAR" : "SOLAR"}
-              </span>
+            <div className="flex items-center gap-2 font-song text-xs tracking-widest text-paper-400">
+              <span className="inline-block h-1.5 w-1.5 rotate-45 bg-cinnabar-400/85" />
+              <span>{state.profile.useTrueSolarTime ? "真太阳时校正" : "标准平太阳时"}</span>
+              <span className="text-gold-500/50">·</span>
+              <span>{state.profile.calendarType === "lunar" ? "农历生辰" : "公历生辰"}</span>
             </div>
             <button type="button" className="btn-ghost" onClick={reset}>
               <RefreshCw className="h-4 w-4" />

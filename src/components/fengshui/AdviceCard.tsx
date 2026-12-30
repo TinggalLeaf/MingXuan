@@ -14,35 +14,35 @@ export default function AdviceCard({
   return (
     <div className="panel-console anim-unroll space-y-5 p-5 sm:p-6">
       <header className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <h3 className="console-title text-lg">
-          <span className="seq">01</span>综合提示
+        <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 text-lg">
+          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其一</span>综合提示
         </h3>
-        <span className="rounded-full border border-gold-500/30 px-2 py-0.5 text-[11px] text-gold-300">
+        <span className="rounded-sm border border-gold-500/30 bg-gold-500/5 px-2 py-0.5 text-[11px] text-gold-300">
           {result.inputSummary.xuankongStatus}
         </span>
       </header>
 
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <div>
-          <dt className="console-label">宅主资料</dt>
+          <dt className="font-song text-xs tracking-wider">宅主资料</dt>
           <dd className="mt-0.5 text-base text-paper-50">
             {result.inputSummary.hasPerson ? "已提供" : "未提供"}
           </dd>
         </div>
         <div>
-          <dt className="console-label">山向资料</dt>
+          <dt className="font-song text-xs tracking-wider">山向资料</dt>
           <dd className="mt-0.5 text-base text-paper-50">
             {result.inputSummary.hasHouseOrientation ? "已提供" : "未提供"}
           </dd>
         </div>
         <div>
-          <dt className="console-label">宅运年</dt>
-          <dd className="mt-0.5 console-value text-base text-paper-50">
+          <dt className="font-song text-xs tracking-wider">宅运年</dt>
+          <dd className="mt-0.5 font-song text-base text-paper-50">
             {result.inputSummary.houseYear ?? "—"}
           </dd>
         </div>
         <div>
-          <dt className="console-label">坐向摘要</dt>
+          <dt className="font-song text-xs tracking-wider">坐向摘要</dt>
           <dd className="mt-0.5 text-base text-paper-50">
             {result.inputSummary.orientationText || "—"}
           </dd>
@@ -51,8 +51,8 @@ export default function AdviceCard({
 
       {result.agreements.length > 0 && (
         <section>
-          <h4 className="console-title mb-2 text-sm">
-            <span className="seq">02</span>八宅 × 玄空 · 协同点
+          <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
+            <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>八宅 × 玄空 · 协同点
           </h4>
           <ul className="space-y-2 text-xs text-paper-200">
             {result.agreements.map((a: ResidentialFengshuiResult["agreements"][number], idx: number) => (
@@ -76,8 +76,8 @@ export default function AdviceCard({
 
       {result.advice.length > 0 && (
         <section>
-          <h4 className="console-title mb-2 text-sm">
-            <span className="seq">03</span>现实建议
+          <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
+            <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>现实建议
           </h4>
           <ul className="space-y-1.5 text-xs leading-relaxed text-paper-200">
             {result.advice.map((s: string, idx: number) => (
