@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/TinggalLeaf/MingXuan/compare/v1.3.0...v1.3.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ui:** 自绘中式下拉菜单替代原生 select，统一深浅主题与键盘交互 ([eca788b](https://github.com/TinggalLeaf/MingXuan/commit/eca788bd34e0c0bf1fffbc4ac5897ef618d0d3e7))
+
 ## [1.3.0](https://github.com/TinggalLeaf/MingXuan/compare/v1.2.2...v1.3.0) (2026-12-30)
 
 
