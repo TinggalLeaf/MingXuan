@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/TinggalLeaf/MingXuan/compare/v1.2.2...v1.3.0) (2026-12-30)
+
+
+### Features
+
+* 重构模型接口、本地持久化与中华传统文化界面，优化起名与解梦 ([342d651](https://github.com/TinggalLeaf/MingXuan/commit/342d65139bb2691d5a647b65ed785c3663d8d814))
+
 ## [1.2.2](https://github.com/TinggalLeaf/MingXuan/compare/v1.2.1...v1.2.2) (2026-08-18)
 
 
