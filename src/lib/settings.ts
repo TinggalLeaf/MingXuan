@@ -17,12 +17,8 @@ let _systemFonts: string[] | null = null;
 function enumerateSystemFonts(): string[] {
   if (_systemFonts) return _systemFonts;
   if (typeof document === "undefined") return [];
-  // 通用字体探测：先在 5 个基准字体上测量字符串宽度，再用 12 万候选字体逐一比对
-  const baseFonts = [
-    "monospace", "sans-serif", "serif", "cursive", "fantasy",
-    "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue",
-    "Microsoft YaHei", "PingFang SC", "Source Han Sans SC",
-  ];
+  // 通用字体探测：用不带引号的通用族作基准与回退，避免基准名与候选名相同导致自比过滤
+  const baseFonts = ["monospace", "sans-serif", "serif"];
   const testStr = "明玄QiPi—測試 0123456789";
   const span = document.createElement("span");
   span.style.fontSize = "72px";
@@ -36,9 +32,9 @@ function enumerateSystemFonts(): string[] {
     span.style.fontFamily = family;
     return span.getBoundingClientRect().width;
   };
-  const baseWidths = baseFonts.map((f) => measure(`"${f}"`));
+  const baseWidths = baseFonts.map((f) => measure(f));
   // 候选字体集：常用 Windows / Mac / Linux + 通用
-  const candidates = [
+  const candidates = Array.from(new Set([
     // 思源 / 通用 CJK
     "Noto Serif SC", "Noto Sans SC", "Source Han Serif SC", "Source Han Sans SC",
     "Source Han Serif CN", "Source Han Sans CN",
@@ -61,13 +57,14 @@ function enumerateSystemFonts(): string[] {
     // 等宽
     "Menlo", "Monaco", "Source Code Pro", "Fira Code", "JetBrains Mono", "Roboto Mono",
     "Consolas", "Inconsolata",
-  ];
+  ]));
   const out: string[] = [];
   for (const f of candidates) {
-    const w = measure(`"${f}", monospace`);
-    if (!baseWidths.some((bw) => Math.abs(bw - w) < 0.5)) {
-      out.push(f);
-    }
+    const differsFromAnyBase = baseFonts.some((base, i) => {
+      const w = measure(`"${f}", ${base}`);
+      return Math.abs(baseWidths[i] - w) >= 0.5;
+    });
+    if (differsFromAnyBase) out.push(f);
   }
   document.body.removeChild(span);
   _systemFonts = out;
@@ -232,6 +229,28 @@ onStorageChange(LS_KEY, () => {
   }
 });
 
+let systemThemeMedia: MediaQueryList | null = null;
+let systemThemeListening = false;
+
+function onSystemThemeChange() {
+  const s = loadSettings();
+  if (s.themeMode === "system") applySettings(s);
+}
+
+function syncSystemThemeListener(s: AppSettings) {
+  if (typeof window === "undefined" || !window.matchMedia) return;
+  if (s.themeMode === "system") {
+    if (!systemThemeMedia) systemThemeMedia = window.matchMedia("(prefers-color-scheme: dark)");
+    if (!systemThemeListening) {
+      systemThemeMedia.addEventListener?.("change", onSystemThemeChange);
+      systemThemeListening = true;
+    }
+  } else if (systemThemeListening && systemThemeMedia) {
+    systemThemeMedia.removeEventListener?.("change", onSystemThemeChange);
+    systemThemeListening = false;
+  }
+}
+
 /** 把设置应用到 documentElement（主题/字体/动效） */
 export function applySettings(s: AppSettings) {
   const root = document.documentElement;
@@ -239,7 +258,8 @@ export function applySettings(s: AppSettings) {
   const effectiveDark =
     s.themeMode === "dark" ||
     (s.themeMode === "system" &&
-      (!s.followSystem || (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches)));
+      (typeof window === "undefined" || Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches)));
+  syncSystemThemeListener(s);
   root.dataset.theme = effectiveDark ? "dark" : "light";
   root.dataset.themeMode = s.themeMode;
   // 字体
@@ -266,11 +286,5 @@ export function applySettings(s: AppSettings) {
 export function initSettings() {
   const s = loadSettings();
   applySettings(s);
-  // 系统主题变化时实时同步（仅当主题为 system）
-  if (s.themeMode === "system" && typeof window !== "undefined" && window.matchMedia) {
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
-      if (loadSettings().themeMode === "system") applySettings(loadSettings());
-    });
-  }
   return s;
 }

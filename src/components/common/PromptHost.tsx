@@ -11,16 +11,23 @@ export default function PromptHost() {
   const [req, setReq] = useState<PromptRequest | null>(null);
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const reqRef = useRef<PromptRequest | null>(null);
 
   useEffect(() => {
     function onPrompt(e: Event) {
       const detail = (e as CustomEvent<PromptRequest>).detail;
       if (!detail || typeof detail.resolve !== "function") return;
+      reqRef.current?.resolve(null);
+      reqRef.current = detail;
       setValue(detail.defaultValue ?? "");
       setReq(detail);
     }
     window.addEventListener(PROMPT_EVENT, onPrompt);
-    return () => window.removeEventListener(PROMPT_EVENT, onPrompt);
+    return () => {
+      window.removeEventListener(PROMPT_EVENT, onPrompt);
+      reqRef.current?.resolve(null);
+      reqRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -34,7 +41,9 @@ export default function PromptHost() {
   if (!req) return null;
 
   function close(result: string | null) {
-    req!.resolve(result);
+    const current = reqRef.current;
+    reqRef.current = null;
+    current?.resolve(result);
     setReq(null);
   }
 

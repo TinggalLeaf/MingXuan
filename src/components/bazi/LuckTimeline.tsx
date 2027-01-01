@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { BaziChartResult } from "mingyu-core/bazi";
 import type { LiunianInfo, LuckCycle } from "./types";
 import { charWuxingClass } from "@/lib/wuxing";
@@ -29,6 +29,10 @@ function findCurrentCycleIdx(cycles: LuckCycle[], currentAge: number): number {
 export default function LuckTimeline({ chart, currentAge }: LuckTimelineProps) {
   const cycles = chart.luckInfo?.cycles ?? [];
   const [openIdx, setOpenIdx] = useState<number>(-1);
+
+  useEffect(() => {
+    setOpenIdx(-1);
+  }, [chart]);
 
   const currentIdx = useMemo(
     () => (currentAge !== undefined ? findCurrentCycleIdx(cycles, currentAge) : -1),

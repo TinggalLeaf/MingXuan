@@ -6,7 +6,7 @@
  * - 跨盘命中标记
  */
 
-import { WUXING_LIST, charWuxingClass } from "@/lib/wuxing";
+import { WUXING_LIST, charWuXing, charWuxingClass } from "@/lib/wuxing";
 import type { WuXing } from "@/lib/wuxing";
 
 /** 天干五合（成化局） */
@@ -167,15 +167,15 @@ export function countWuxing(
   const counts: Record<WuXing, number> = { 木: 0, 火: 0, 土: 0, 金: 0, 水: 0 };
   const positions: Array<keyof typeof hiddenStems> = ["year", "month", "day", "hour"];
   pillars.forEach((p, i) => {
-    const wxGan = charWuxingClass(p.gan);
-    if (wxGan) counts[wxGan as WuXing] += 2; // 天干权重高
-    const wxZhi = charWuxingClass(p.zhi);
-    if (wxZhi) counts[wxZhi as WuXing] += 1;
+    const wxGan = charWuXing(p.gan);
+    if (wxGan) counts[wxGan] += 2; // 天干权重高
+    const wxZhi = charWuXing(p.zhi);
+    if (wxZhi) counts[wxZhi] += 1;
     // 藏干
     const hides = hiddenStems[positions[i]] ?? [];
     for (const h of hides) {
-      const wx = charWuxingClass(h);
-      if (wx) counts[wx as WuXing] += 1;
+      const wx = charWuXing(h);
+      if (wx) counts[wx] += 1;
     }
   });
   return counts;

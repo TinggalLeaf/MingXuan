@@ -112,12 +112,13 @@ export function parseMarkdown(text: string): Block[] {
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^(#{1,4}\s|>\s?|[-*•]\s|\d+[.、)]\s+|```|---\s*$|\s*\|)/.test(lines[i])
+      !/^(#{1,4}\s|>\s?|[-*•]\s|\d+[.、)]\s+|```|---\s*$)/.test(lines[i])
     ) {
       buf.push(lines[i]);
       i++;
     }
     if (buf.length) blocks.push({ type: "p", content: buf.join("\n") });
+    else i++;
   }
 
   return blocks;

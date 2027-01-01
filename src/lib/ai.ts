@@ -113,17 +113,17 @@ export function migrateAiSettings(raw: unknown): AiSettings {
 
 export function loadAiSettings(): AiSettings {
   try {
-    const rawStr = localStorage.getItem(LS_KEY);
-    if (rawStr) return migrateAiSettings(JSON.parse(rawStr));
-  } catch {
-    /* 继续尝试统一存储 */
-  }
-  try {
     const cached = storageGet<unknown>(LS_KEY, null);
     if (cached != null) {
       const obj = typeof cached === "string" ? JSON.parse(cached) : cached;
       return migrateAiSettings(obj);
     }
+  } catch {
+    /* 继续尝试 localStorage 镜像 */
+  }
+  try {
+    const rawStr = localStorage.getItem(LS_KEY);
+    if (rawStr) return migrateAiSettings(JSON.parse(rawStr));
   } catch {
     /* ignore */
   }
@@ -134,11 +134,6 @@ export function saveAiSettings(s: AiSettings) {
   const clean = migrateAiSettings(s);
   try {
     storageSet(LS_KEY, clean);
-  } catch {
-    /* ignore */
-  }
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(clean));
   } catch {
     /* ignore */
   }
@@ -293,12 +288,17 @@ async function streamViaRust(
     }
   };
 
-  const task = invoke<void>("ai_chat_stream", { ...args, onEvent: channel });
+  const requestId =
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const task = invoke<void>("ai_chat_stream", { ...args, onEvent: channel, requestId });
   try {
     if (signal) {
       await new Promise<void>((resolve, reject) => {
         const onAbort = () => {
           stopped = true;
+          void invoke("ai_cancel_stream", { requestId }).catch(() => {});
           reject(new DOMException("已停止生成", "AbortError"));
         };
         if (signal.aborted) return onAbort();
@@ -330,17 +330,6 @@ async function readBrowserResponse(
   onChunk: (delta: string, full: string) => void,
   signal?: AbortSignal
 ): Promise<string> {
-  const contentType = res.headers.get("content-type") ?? "";
-  if (contentType.includes("application/json") && !contentType.includes("text/event-stream")) {
-    const json = await res.json().catch(() => null);
-    const content = json?.choices?.[0]?.message?.content ?? json?.choices?.[0]?.delta?.content;
-    if (typeof content === "string") {
-      if (content && !signal?.aborted) onChunk(content, content);
-      return content;
-    }
-    throw new Error("AI 服务返回格式异常：缺少 choices 内容");
-  }
-
   if (!res.body) {
     const text = await res.text().catch(() => "");
     if (text.trim().startsWith("{")) {
@@ -414,7 +403,7 @@ async function readBrowserResponse(
 
       if (mode === "unknown") {
         const probe = (pending + text).trimStart();
-        if (contentType.includes("application/json") || probe.startsWith("{")) {
+        if (probe.startsWith("{")) {
           mode = "json";
         } else if (probe.length > 0) {
           mode = "sse";
@@ -449,20 +438,25 @@ async function readBrowserResponse(
     if (mode === "json" || (mode === "unknown" && pending.trimStart().startsWith("{"))) {
       const raw = pending.trim();
       if (raw) {
+        let parsed = false;
         try {
           const json = JSON.parse(raw);
+          parsed = true;
           const content = json?.choices?.[0]?.message?.content ?? json?.choices?.[0]?.delta?.content;
           if (typeof content === "string") {
             emitDelta(content);
             return full;
           }
         } catch {
-          /* 尝试按 SSE 兜底处理 */
+          parsed = false;
         }
+        if (parsed) throw new Error("AI 服务返回格式异常：缺少 choices 内容");
       }
     }
 
-    if (pending.trim()) handleLine(pending);
+    for (const line of pending.split("\n")) {
+      if (handleLine(line)) break;
+    }
     flushEvent();
     return full;
   } finally {

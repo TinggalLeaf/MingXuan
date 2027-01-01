@@ -59,10 +59,10 @@ export default function Dream() {
 
   const stats = useMemo(() => dbStats(), [tick]);
 
-  function recordCurrentSearch() {
+  function recordCurrentSearch(searchMode: "keyword" | "natural") {
     const text = q.trim();
     if (text.length < 2) return;
-    const matched = mode === "keyword" ? searchByKeyword(text).slice(0, 8) : searchByNatural(text, 8);
+    const matched = searchMode === "keyword" ? searchByKeyword(text).slice(0, 8) : searchByNatural(text, 8);
     pushDreamHistory({
       id: `h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       query: text,
@@ -107,7 +107,7 @@ export default function Dream() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   setMode("natural");
-                  recordCurrentSearch();
+                  recordCurrentSearch("natural");
                   triggerCultureFx("butterfly", {
                     text: q.trim() || "庄周梦蝶",
                     subtitle: "蝶梦寻踪 · 意象检索",
@@ -122,7 +122,7 @@ export default function Dream() {
               className={`tab-chip text-sm ${mode === "natural" ? "is-active" : ""}`}
               onClick={() => {
                 setMode("natural");
-                recordCurrentSearch();
+                recordCurrentSearch("natural");
                 if (q.trim()) triggerCultureFx("butterfly", { text: q.trim(), subtitle: "庄周梦蝶 · 观象取义" });
               }}
               title="意象检索：拆解梦境关键词取象"
@@ -134,7 +134,7 @@ export default function Dream() {
               className={`tab-chip text-sm ${mode === "keyword" ? "is-active" : ""}`}
               onClick={() => {
                 setMode("keyword");
-                recordCurrentSearch();
+                recordCurrentSearch("keyword");
                 triggerCultureFx("butterfly", { text: q.trim() || "庄周梦蝶", subtitle: "字义寻踪" });
               }}
               title="按字义检索典籍条目"

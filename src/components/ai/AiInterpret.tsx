@@ -29,10 +29,11 @@ export default function AiInterpret({ topic, data, question, className = "" }: A
   const [hasModel, setHasModel] = useState(() => Boolean(loadAiSettings().model.trim()));
   const [configOpen, setConfigOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    registerAiContext({ topic, data, question });
+    return registerAiContext({ topic, data, question });
   }, [topic, data, question]);
 
   useEffect(() => {
@@ -43,7 +44,10 @@ export default function AiInterpret({ topic, data, question, className = "" }: A
 
   const meta: InterpretMeta = useMemo(() => calcConfidence(topic, data), [topic, data]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => () => {
+    requestIdRef.current++;
+    abortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     if (streaming && bodyRef.current) {
@@ -52,6 +56,7 @@ export default function AiInterpret({ topic, data, question, className = "" }: A
   }, [content, streaming]);
 
   async function start() {
+    const id = ++requestIdRef.current;
     setStarted(true);
     setStreaming(true);
     setError("");
@@ -60,29 +65,37 @@ export default function AiInterpret({ topic, data, question, className = "" }: A
     abortRef.current = controller;
     try {
       const settings = await resolveUsableSettings();
-      if (!controller.signal.aborted && settings.model.trim()) setHasModel(true);
+      if (controller.signal.aborted || id !== requestIdRef.current) return;
+      if (settings.model.trim()) setHasModel(true);
       await chatStream(
         settings,
         buildInterpretMessages(topic, question, data, loadSettings()),
-        (_delta, full) => setContent(full),
+        (_delta, full) => {
+          if (id === requestIdRef.current && !controller.signal.aborted) setContent(full);
+        },
         controller.signal
       );
     } catch (e) {
-      if (!controller.signal.aborted) {
+      if (id === requestIdRef.current && !controller.signal.aborted) {
         setError(e instanceof Error ? e.message : "AI 解读失败");
       }
     } finally {
-      setStreaming(false);
+      if (abortRef.current === controller) abortRef.current = null;
+      if (id === requestIdRef.current) setStreaming(false);
     }
   }
 
   function stop() {
+    requestIdRef.current++;
     abortRef.current?.abort();
+    abortRef.current = null;
     setStreaming(false);
   }
 
   function reset() {
+    requestIdRef.current++;
     abortRef.current?.abort();
+    abortRef.current = null;
     setStarted(false);
     setStreaming(false);
     setContent("");

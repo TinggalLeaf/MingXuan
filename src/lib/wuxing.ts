@@ -55,6 +55,7 @@ export const WUXING_LIST: WuXing[] = ["木", "火", "土", "金", "水"];
 
 /** 阴阳 */
 export function ganYinYang(gan: string): "阳" | "阴" | undefined {
+  if (gan.length !== 1) return undefined;
   const idx = "甲乙丙丁戊己庚辛壬癸".indexOf(gan);
   if (idx < 0) return undefined;
   return idx % 2 === 0 ? "阳" : "阴";

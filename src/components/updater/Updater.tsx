@@ -22,6 +22,7 @@ export default function Updater() {
   const [installing, setInstalling] = useState(false);
   const [progress, setProgress] = useState(0);
   const trigger = useRef<number>(Date.now());
+  const seenVersion = useRef<string | null>(null);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -37,6 +38,11 @@ export default function Updater() {
         const r = await check();
         if (cancelled) return;
         if (r?.available) {
+          const version = r.version ?? "";
+          if (seenVersion.current !== version) {
+            seenVersion.current = version;
+            setDismissed(false);
+          }
           const notes = (r as any).body ?? (r as any).notes ?? "";
           setInfo({
             available: true,

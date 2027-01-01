@@ -4,7 +4,7 @@
  * 各结果页的 <AiInterpret> 在 mount / 数据变化时调用 registerAiContext()，
  * 把当前页的排盘/占卜结果登记为全局「当前上下文」；
  * AiChatDock 通过 useAiContext() 订阅，发送对话时将其注入 system 消息。
- * 同页多个 AiInterpret 时后注册覆盖（可接受）。
+ * 同页多个 AiInterpret 时后注册覆盖；返回注销函数，卸载或数据变化时自动回落到其余仍挂载的上下文或 null。
  */
 
 import { useSyncExternalStore } from "react";
@@ -19,11 +19,22 @@ export interface AiContext {
 }
 
 let current: AiContext | null = null;
+const stack: AiContext[] = [];
 const listeners = new Set<() => void>();
 
-export function registerAiContext(ctx: AiContext) {
+export function registerAiContext(ctx: AiContext): () => void {
+  stack.push(ctx);
   current = ctx;
   listeners.forEach((l) => l());
+  return () => {
+    const idx = stack.lastIndexOf(ctx);
+    if (idx !== -1) stack.splice(idx, 1);
+    const next = stack[stack.length - 1] ?? null;
+    if (current !== next) {
+      current = next;
+      listeners.forEach((l) => l());
+    }
+  };
 }
 
 export function getAiContext(): AiContext | null {

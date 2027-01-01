@@ -192,6 +192,15 @@ describe("loadAiSettings / saveAiSettings", () => {
     );
     expect(loadAiSettings()).toEqual(AI_DEFAULTS);
   });
+
+  it("localStorage 配额写入失败后不被旧镜像遮蔽", () => {
+    saveAiSettings(makeSettings({ model: "old-model" }));
+    vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    saveAiSettings(makeSettings({ model: "new-model" }));
+    expect(loadAiSettings().model).toBe("new-model");
+  });
 });
 
 describe("chatStream（浏览器 fetch）", () => {
@@ -271,6 +280,15 @@ describe("chatStream（浏览器 fetch）", () => {
     const full = await chatStream(makeSettings(), [{ role: "user", content: "ping" }], (d, f) => chunks.push(`${d}:${f}`));
     expect(full).toBe("通");
     expect(chunks).toEqual(["通:通"]);
+  });
+
+  it("网关以 application/json content-type 返回 SSE 时按内容嗅探解析", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(streamResponse([
+      new TextEncoder().encode('data: {"choices":[{"delta":{"content":"玄"}}]}\n\n'),
+      new TextEncoder().encode('data: {"choices":[{"delta":{"content":"妙"}}]}\n\ndata: [DONE]\n\n'),
+    ], "application/json")));
+    const full = await chatStream(makeSettings(), [{ role: "user", content: "ping" }], () => {});
+    expect(full).toBe("玄妙");
   });
 
   it("兼容未标注 json content-type 的完整 JSON 响应", async () => {

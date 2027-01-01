@@ -82,14 +82,31 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
   const [hasModel, setHasModel] = useState(() => Boolean(loadAiSettings().model.trim()));
   const [configOpen, setConfigOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
+  const saveTimerRef = useRef<number | null>(null);
+  const pendingSaveRef = useRef<UiMessage[] | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
+  function flushPendingSave() {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    pendingSaveRef.current = null;
+    if (!pending) return;
     try {
-      storageSet(CHAT_KEY, messages.slice(-HISTORY_CAP));
+      storageSet(CHAT_KEY, pending.slice(-HISTORY_CAP));
     } catch {
       /* ignore */
+    }
+  }
+
+  useEffect(() => {
+    pendingSaveRef.current = messages;
+    if (saveTimerRef.current === null) {
+      saveTimerRef.current = window.setTimeout(flushPendingSave, 300);
     }
   }, [messages]);
 
@@ -109,11 +126,16 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
     if (open && hasModel) inputRef.current?.focus();
   }, [open, hasModel]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => () => {
+    requestIdRef.current++;
+    abortRef.current?.abort();
+    flushPendingSave();
+  }, []);
 
   async function send() {
     const text = input.trim();
     if (!text || streaming) return;
+    const id = ++requestIdRef.current;
     setInput("");
     setError("");
     const history: UiMessage[] = [...messages, { role: "user", content: text }];
@@ -129,12 +151,15 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
 
     try {
       const settings = await resolveUsableSettings();
-      if (!controller.signal.aborted && settings.model.trim()) setHasModel(true);
+      if (controller.signal.aborted || id !== requestIdRef.current) return;
+      if (settings.model.trim()) setHasModel(true);
       await chatStream(
         settings,
         apiMessages,
         (_delta, full) => {
+          if (id !== requestIdRef.current || controller.signal.aborted) return;
           setMessages((prev) => {
+            if (!prev.length || prev[prev.length - 1].role !== "assistant") return prev;
             const next = [...prev];
             next[next.length - 1] = { role: "assistant", content: full };
             return next;
@@ -143,7 +168,7 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
         controller.signal
       );
     } catch (e) {
-      if (!controller.signal.aborted) {
+      if (id === requestIdRef.current && !controller.signal.aborted) {
         setError(e instanceof Error ? e.message : "AI 请求失败");
         setMessages((prev) =>
           prev.length > 0 && prev[prev.length - 1].role === "assistant" && !prev[prev.length - 1].content
@@ -152,17 +177,31 @@ export default function AiChatDock({ open, onToggle }: AiChatDockProps) {
         );
       }
     } finally {
-      setStreaming(false);
+      if (abortRef.current === controller) abortRef.current = null;
+      if (id === requestIdRef.current) {
+        setStreaming(false);
+        flushPendingSave();
+      }
     }
   }
 
   function stop() {
+    requestIdRef.current++;
     abortRef.current?.abort();
+    abortRef.current = null;
     setStreaming(false);
+    flushPendingSave();
   }
 
   function clear() {
+    requestIdRef.current++;
     abortRef.current?.abort();
+    abortRef.current = null;
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    pendingSaveRef.current = null;
     setStreaming(false);
     try {
       storageRemove(CHAT_KEY);

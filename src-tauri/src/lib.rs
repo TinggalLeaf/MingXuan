@@ -5,7 +5,6 @@
 //! 2. 统一 KV 原子文件存储与旧命盘存档兼容读写，见 kv.rs。
 //! 3. 地点搜索、黄历抓取与打印文件导出；起名查询见 naming.rs（后台建索引 + 异步线程查询）。
 
-
 mod ai;
 mod kv;
 mod naming;
@@ -24,7 +23,6 @@ pub(crate) fn client() -> reqwest::Client {
 //
 // 由 Rust 后端直接发请求，绕过浏览器 CORS；同时保护 API Key。
 // 前端经 invoke 调用，无需在浏览器暴露密钥。
-
 
 #[derive(serde::Serialize, Clone)]
 struct LocationResultDto {
@@ -63,7 +61,10 @@ async fn amap_search(api_key: &str, q: &str) -> Result<Vec<LocationResultDto>, S
                 .unwrap_or("")
                 .to_string();
             let location = p.get("location").and_then(|x| x.as_str()).unwrap_or("");
-            let code = p.get("adcode").and_then(|x| x.as_str()).map(|s| s.to_string());
+            let code = p
+                .get("adcode")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string());
             let parts: Vec<&str> = location.split(',').collect();
             if parts.len() != 2 {
                 continue;
@@ -88,11 +89,11 @@ async fn amap_search(api_key: &str, q: &str) -> Result<Vec<LocationResultDto>, S
     {
         for c in cities {
             if let Some(name) = c.get("name").and_then(|x| x.as_str()) {
-                let location = c
-                .get("location")
-                .and_then(|x| x.as_str())
-                .unwrap_or("");
-                let code = c.get("adcode").and_then(|x| x.as_str()).map(|s| s.to_string());
+                let location = c.get("location").and_then(|x| x.as_str()).unwrap_or("");
+                let code = c
+                    .get("adcode")
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string());
                 let parts: Vec<&str> = location.split(',').collect();
                 if parts.len() != 2 {
                     continue;
@@ -133,7 +134,10 @@ async fn baidu_search(api_key: &str, q: &str) -> Result<Vec<LocationResultDto>, 
             for r in results {
                 let name = r.get("name").and_then(|x| x.as_str()).unwrap_or("");
                 let address = r.get("address").and_then(|x| x.as_str()).unwrap_or("");
-                let code = r.get("adcode").and_then(|x| x.as_str()).map(|s| s.to_string());
+                let code = r
+                    .get("adcode")
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string());
                 let lat = r
                     .get("location")
                     .and_then(|x| x.get("lat"))
@@ -163,7 +167,9 @@ async fn baidu_search(api_key: &str, q: &str) -> Result<Vec<LocationResultDto>, 
 async fn amap_regeo(api_key: &str, lng: f64, lat: f64) -> Result<Option<String>, String> {
     let url = format!(
         "https://restapi.amap.com/v3/geocode/regeo?key={}&location={},{}",
-        urlencoding(api_key), lng, lat,
+        urlencoding(api_key),
+        lng,
+        lat,
     );
     let r = client().get(&url).send().await.map_err(|e| e.to_string())?;
     let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
@@ -181,7 +187,9 @@ async fn amap_regeo(api_key: &str, lng: f64, lat: f64) -> Result<Option<String>,
 async fn baidu_regeo(api_key: &str, lng: f64, lat: f64) -> Result<Option<String>, String> {
     let url = format!(
         "https://api.map.baidu.com/geocoder/v2/?ak={}&output=json&location={},{}",
-        urlencoding(api_key), lat, lng,
+        urlencoding(api_key),
+        lat,
+        lng,
     );
     let r = client().get(&url).send().await.map_err(|e| e.to_string())?;
     let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
@@ -235,9 +243,18 @@ async fn location_regeo(
 /// 解码常见 HTML 实体（&nbsp; &amp; &lt; &gt; &quot; &#39;）
 fn html_to_text(html: &str) -> String {
     let mut s = html.to_string();
-    s = regex::Regex::new(r"<br\s*/?>").unwrap().replace_all(&s, "\n").into_owned();
-    s = regex::Regex::new(r"</(p|div|li|tr|h\d|table)>").unwrap().replace_all(&s, "\n").into_owned();
-    s = regex::Regex::new(r"<[^>]+>").unwrap().replace_all(&s, "").into_owned();
+    s = regex::Regex::new(r"<br\s*/?>")
+        .unwrap()
+        .replace_all(&s, "\n")
+        .into_owned();
+    s = regex::Regex::new(r"</(p|div|li|tr|h\d|table)>")
+        .unwrap()
+        .replace_all(&s, "\n")
+        .into_owned();
+    s = regex::Regex::new(r"<[^>]+>")
+        .unwrap()
+        .replace_all(&s, "")
+        .into_owned();
     s = s
         .replace("&nbsp;", " ")
         .replace("&amp;", "&")
@@ -248,7 +265,10 @@ fn html_to_text(html: &str) -> String {
         .replace("&ldquo;", "“")
         .replace("&rdquo;", "”")
         .replace("&hellip;", "…");
-    s = regex::Regex::new(r"\n{3,}").unwrap().replace_all(&s, "\n\n").into_owned();
+    s = regex::Regex::new(r"\n{3,}")
+        .unwrap()
+        .replace_all(&s, "\n\n")
+        .into_owned();
     s
 }
 
@@ -263,7 +283,9 @@ fn pick_after(text: &str, labels: &[&str]) -> String {
             if let Some(c) = re.captures(text) {
                 if let Some(m) = c.get(1) {
                     let v = m.as_str().trim();
-                    if !v.is_empty() { return v.to_string(); }
+                    if !v.is_empty() {
+                        return v.to_string();
+                    }
                 }
             }
         }
@@ -272,7 +294,9 @@ fn pick_after(text: &str, labels: &[&str]) -> String {
             if let Some(c) = re.captures(text) {
                 if let Some(m) = c.get(1) {
                     let v = m.as_str().trim();
-                    if !v.is_empty() { return v.to_string(); }
+                    if !v.is_empty() {
+                        return v.to_string();
+                    }
                 }
             }
         }
@@ -288,7 +312,8 @@ fn pick_table_row(text: &str, label: &str) -> Vec<String> {
     };
     if let Some(c) = re.captures(text) {
         if let Some(m) = c.get(1) {
-            return m.as_str()
+            return m
+                .as_str()
                 .split(|ch: char| ch == '\t' || ch == '　')
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
@@ -304,15 +329,24 @@ fn parse_hour_table(html: &str) -> std::collections::HashMap<String, Vec<String>
     // 找到所有 <table ...>...</table>
     let table_re = regex::Regex::new(r"(?s)<table[^>]*>(.*?)</table>").unwrap();
     // 优先取第二个表（包含 12 时辰完整信息）
-    let tables: Vec<&str> = table_re.captures_iter(html).filter_map(|c| c.get(1).map(|m| m.as_str())).collect();
+    let tables: Vec<&str> = table_re
+        .captures_iter(html)
+        .filter_map(|c| c.get(1).map(|m| m.as_str()))
+        .collect();
     // 找包含"时辰"行的表
-    let target = tables.iter().find(|t| t.contains("时辰") && t.contains("子时") && t.contains("亥时")).copied();
+    let target = tables
+        .iter()
+        .find(|t| t.contains("时辰") && t.contains("子时") && t.contains("亥时"))
+        .copied();
     if let Some(t) = target {
         let row_re = regex::Regex::new(r"(?s)<tr[^>]*>(.*?)</tr>").unwrap();
         let cell_re = regex::Regex::new(r"(?s)<(?:td|th)[^>]*>(.*?)</(?:td|th)>").unwrap();
         // 标签清理：去掉 HTML 标签
         let strip = |s: &str| -> String {
-            regex::Regex::new(r"<[^>]+>").unwrap().replace_all(s, "").into_owned()
+            regex::Regex::new(r"<[^>]+>")
+                .unwrap()
+                .replace_all(s, "")
+                .into_owned()
                 .replace("&nbsp;", " ")
                 .replace("&amp;", "&")
                 .trim()
@@ -343,7 +377,12 @@ fn parse_hour_table(html: &str) -> std::collections::HashMap<String, Vec<String>
 
 /// 从 HTML 中精确抽取"标签 + 数字干支"等极短字段
 fn pick_short_after(text: &str, label: &str, len: usize) -> String {
-    let pat = format!(r"(?m)^{}\s*([一-龥A-Za-z0-9]{{{},{}}})", regex::escape(label), len, len);
+    let pat = format!(
+        r"(?m)^{}\s*([一-龥A-Za-z0-9]{{{},{}}})",
+        regex::escape(label),
+        len,
+        len
+    );
     if let Ok(re) = regex::Regex::new(&pat) {
         if let Some(c) = re.captures(text) {
             if let Some(m) = c.get(1) {
@@ -352,6 +391,28 @@ fn pick_short_after(text: &str, label: &str, len: usize) -> String {
         }
     }
     String::new()
+}
+
+fn parse_ganzhi_nayin(text: &str) -> [(String, String); 3] {
+    ["年", "月", "日"].map(|unit| {
+        let re = regex::Regex::new(&format!(
+            r"([一-龥]{{2}}){}\s*属[一-龥]\s*([一-龥]{{3}})",
+            unit
+        ))
+        .ok();
+        let cap = re.as_ref().and_then(|r| r.captures(text));
+        let gz = cap
+            .as_ref()
+            .and_then(|c| c.get(1))
+            .map(|m| m.as_str().to_string())
+            .unwrap_or_default();
+        let wx = cap
+            .as_ref()
+            .and_then(|c| c.get(2))
+            .map(|m| m.as_str().to_string())
+            .unwrap_or_default();
+        (gz, wx)
+    })
 }
 
 #[tauri::command]
@@ -369,33 +430,14 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
     let html = r.text().await.map_err(|e| format!("读取失败：{e}"))?;
     let text = html_to_text(&html);
 
-    // 基础信息：从「丙午年 属马 天河水」这一行拆
-    let ganzhi_year = regex::Regex::new(r"(\w{2})年\s*属\w").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
-    let ganzhi_month = regex::Regex::new(r"(\w{2})月\s*属\w").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
-    let ganzhi_day = regex::Regex::new(r"(\w{2})日\s*属\w").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
+    // 基础信息：从「丙午年 属马 天河水」这组三元字段拆（纳音固定 3 字）
+    let [(ganzhi_year, wuxing_year), (ganzhi_month, wuxing_month), (ganzhi_day, wuxing_day)] =
+        parse_ganzhi_nayin(&text);
     // 生肖：单字，立即跟在"生肖"后
     let zodiac = pick_short_after(&text, "生肖", 1);
     let constellation = pick_short_after(&text, "星座", 3);
-    // 纳音：在第一行的"丙午年 属马 天河水"里
-    let wuxing_year = regex::Regex::new(r"(\w{2})年\s*属\w\s*(\w{4})").ok()
-        .and_then(|re| re.captures(&text))
-        .and_then(|c| c.get(2))
-        .map(|m| m.as_str().to_string())
-        .unwrap_or_default();
-    let wuxing_month = regex::Regex::new(r"(\w{2})月\s*属\w\s*(\w{4})").ok()
-        .and_then(|re| re.captures(&text))
-        .and_then(|c| c.get(2))
-        .map(|m| m.as_str().to_string())
-        .unwrap_or_default();
-    let wuxing_day = regex::Regex::new(r"(\w{2})日\s*属\w\s*(\w{4})").ok()
-        .and_then(|re| re.captures(&text))
-        .and_then(|c| c.get(2))
-        .map(|m| m.as_str().to_string())
-        .unwrap_or_default();
-    let wuxing_numeric = regex::Regex::new(r"甲子五行\s*(\w)").ok()
+    let wuxing_numeric = regex::Regex::new(r"甲子五行\s*(\w)")
+        .ok()
         .and_then(|re| re.captures(&text))
         .and_then(|c| c.get(1))
         .map(|m| m.as_str().to_string())
@@ -404,37 +446,54 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
     // 公历 / 农历 / 干支（来自文本块）
     let solar_full = pick_after(&text, &["公历(阳历)", "公历（阳历）"]);
     let lunar_full = pick_after(&text, &["农历(阴历)", "农历（阴历）"]);
-    let pillars = regex::Regex::new(r"(\w{2}年\s*\w{2}月\s*\w{2}日)").ok()
+    let pillars = regex::Regex::new(r"(\w{2}年\s*\w{2}月\s*\w{2}日)")
+        .ok()
         .and_then(|re| re.captures(&text))
         .and_then(|c| c.get(1))
         .map(|m| m.as_str().trim().to_string())
         .unwrap_or_default();
 
     // 节气
-    let terms: Vec<String> = regex::Regex::new(r"节气[：:]\s*([一-龥]+)\s*(\d+月\d+日)(?:\s*星期[一-龥天]+)?\s*(\d{2}:\d{2})?")
-        .ok()
-        .map(|re| {
-            re.captures_iter(&text)
-                .map(|c| {
-                    format!(
-                        "{}{}{}",
-                        c.get(1).map(|m| m.as_str()).unwrap_or(""),
-                        c.get(2).map(|m| m.as_str()).unwrap_or(""),
-                        c.get(3).map(|m| format!(" {}", m.as_str())).unwrap_or_default()
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let terms: Vec<String> = regex::Regex::new(
+        r"节气[：:]\s*([一-龥]+)\s*(\d+月\d+日)(?:\s*星期[一-龥天]+)?\s*(\d{2}:\d{2})?",
+    )
+    .ok()
+    .map(|re| {
+        re.captures_iter(&text)
+            .map(|c| {
+                format!(
+                    "{}{}{}",
+                    c.get(1).map(|m| m.as_str()).unwrap_or(""),
+                    c.get(2).map(|m| m.as_str()).unwrap_or(""),
+                    c.get(3)
+                        .map(|m| format!(" {}", m.as_str()))
+                        .unwrap_or_default()
+                )
+            })
+            .collect()
+    })
+    .unwrap_or_default();
 
     // 农历总天数
-    let lunar_year_days_total = regex::Regex::new(r"农历总共有\s*(\d+)\s*天").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
+    let lunar_year_days_total = regex::Regex::new(r"农历总共有\s*(\d+)\s*天")
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
     let lunar_year_range = pick_after(&text, &["起止日期"]);
-    let lunar_year_passed = regex::Regex::new(r"已过(\d+)天").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
-    let lunar_year_remaining = regex::Regex::new(r"还剩(\d+)天").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
+    let lunar_year_passed = regex::Regex::new(r"已过(\d+)天")
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
+    let lunar_year_remaining = regex::Regex::new(r"还剩(\d+)天")
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
 
     // 月令 / 物候 / 月相 / 六耀 / 日禄
     let month_order = pick_after(&text, &["月令"]);
@@ -449,11 +508,15 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
 
     // 宜 / 忌（块）
     let yi_block = regex::Regex::new(r"老黄历所宜\s*\n([\s\S]*?)\n\s*\n老黄历所忌")
-        .ok().and_then(|re| re.captures(&text))
-        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default()).unwrap_or_default();
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
+        .unwrap_or_default();
     let ji_block = regex::Regex::new(r"老黄历所忌\s*\n([\s\S]*?)\n\s*\n节气[：:]")
-        .ok().and_then(|re| re.captures(&text))
-        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default()).unwrap_or_default();
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
+        .unwrap_or_default();
     let extract_words = |s: &str| -> Vec<String> {
         s.split(|c: char| c.is_whitespace() || c == '　' || c == ',')
             .map(|t| t.trim().to_string())
@@ -474,20 +537,27 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
     let taishen_month = pick_after(&text, &["本月：", "本月:"]);
     let taishen_day = pick_after(&text, &["今日：", "今日:"]);
     let taishen_direction = regex::Regex::new(r"占(\S{1,4})(?:，|$)")
-        .ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
 
     // 相冲
     let chong = pick_after(&text, &["相冲"]);
 
     // 吉神宜趋 / 凶煞宜忌
     let lucky_gods_block = regex::Regex::new(r"吉神宜趋\s*\n([\s\S]*?)\n\s*\n凶煞宜忌")
-        .ok().and_then(|re| re.captures(&text))
-        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default()).unwrap_or_default();
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
+        .unwrap_or_default();
     let lucky_gods: Vec<String> = extract_words(&lucky_gods_block);
     let evil_gods_block = regex::Regex::new(r"凶煞宜忌\s*\n([\s\S]*?)\n\s*\n彭祖百忌")
-        .ok().and_then(|re| re.captures(&text))
-        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default()).unwrap_or_default();
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
+        .unwrap_or_default();
     let evil_gods: Vec<String> = extract_words(&evil_gods_block);
 
     // 彭祖百忌：只保留「XX不YY」格式（4-12 字，必须包含"不"且前后是干支/生肖）
@@ -496,9 +566,13 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
         .map(|s| s.trim().to_string())
         .filter(|s| {
             let n = s.chars().count();
-            if n < 4 || n > 12 { return false; }
+            if n < 4 || n > 12 {
+                return false;
+            }
             // 必须包含"不"
-            if !s.contains('不') { return false; }
+            if !s.contains('不') {
+                return false;
+            }
             // 必须是单行（不含换行）
             !s.contains('　') && !s.contains("；") // 排除多个宜忌堆叠的行
         })
@@ -511,8 +585,10 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
 
     // 大殓吉时
     let da_lian_block = regex::Regex::new(r"大殓吉时\s*\n([\s\S]*?)\n\s*\n空亡所值")
-        .ok().and_then(|re| re.captures(&text))
-        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default()).unwrap_or_default();
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
+        .unwrap_or_default();
     let da_lian_lucky_hours: Vec<String> = da_lian_block
         .split(|c: char| c.is_whitespace() || c == '　')
         .map(|t| t.trim().to_string())
@@ -534,8 +610,10 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
 
     // 冲合
     let chong_he_block = regex::Regex::new(r"今日冲合\s*\n([\s\S]*?)\n\s*\n三煞方")
-        .ok().and_then(|re| re.captures(&text))
-        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default()).unwrap_or_default();
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
+        .unwrap_or_default();
     let chong_he: Vec<String> = chong_he_block
         .split(|c: char| c.is_whitespace())
         .filter(|t| t.starts_with("与肖"))
@@ -548,18 +626,38 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
     let san_sha_day = pick_after(&text, &["今日三煞"]);
 
     // 七煞（"年七煞："格式）
-    let qi_sha_year = regex::Regex::new(r"年七煞[：:]\s*(\S{1,6})").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
-    let qi_sha_month = regex::Regex::new(r"月七煞[：:]\s*(\S{1,6})").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
-    let qi_sha_day = regex::Regex::new(r"日七煞[：:]\s*(\S{1,6})").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
+    let qi_sha_year = regex::Regex::new(r"年七煞[：:]\s*(\S{1,6})")
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
+    let qi_sha_month = regex::Regex::new(r"月七煞[：:]\s*(\S{1,6})")
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
+    let qi_sha_day = regex::Regex::new(r"日七煞[：:]\s*(\S{1,6})")
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
 
     // 岁煞 / 月煞
-    let sui_sha = regex::Regex::new(r"本年岁煞[：:]\s*(\S)").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
-    let yue_sha = regex::Regex::new(r"月煞[：:]\s*(\S)").ok().and_then(|re| re.captures(&text)).and_then(|c| c.get(1))
-        .map(|m| m.as_str().to_string()).unwrap_or_default();
+    let sui_sha = regex::Regex::new(r"本年岁煞[：:]\s*(\S)")
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
+    let yue_sha = regex::Regex::new(r"月煞[：:]\s*(\S)")
+        .ok()
+        .and_then(|re| re.captures(&text))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_default();
 
     // 河图洛书
     let luoshu_poem = pick_after(&text, &["今日河图洛书九星吉凶"]);
@@ -573,32 +671,60 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
 
     // 地母经 / 丰歉歌
     let dimu: Vec<String> = regex::Regex::new(r"地母经卜曰\s*\n([\s\S]*?)\n\s*\n地母经诗曰")
-        .ok().and_then(|re| re.captures(&text))
+        .ok()
+        .and_then(|re| re.captures(&text))
         .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
-        .map(|s| s.lines().map(|x| x.trim().to_string()).filter(|x| !x.is_empty() && x.chars().count() >= 4).collect())
+        .map(|s| {
+            s.lines()
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty() && x.chars().count() >= 4)
+                .collect()
+        })
         .unwrap_or_default();
     let dimu_poem: Vec<String> = regex::Regex::new(r"地母经诗曰\s*\n([\s\S]*?)\n\s*\n七月丰歉歌")
-        .ok().and_then(|re| re.captures(&text))
+        .ok()
+        .and_then(|re| re.captures(&text))
         .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
-        .map(|s| s.lines().map(|x| x.trim().to_string()).filter(|x| !x.is_empty() && x.chars().count() >= 4).collect())
+        .map(|s| {
+            s.lines()
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty() && x.chars().count() >= 4)
+                .collect()
+        })
         .unwrap_or_default();
     let harvest: Vec<String> = regex::Regex::new(r"七月丰歉歌\s*\n([\s\S]*?)\n时辰")
-        .ok().and_then(|re| re.captures(&text))
+        .ok()
+        .and_then(|re| re.captures(&text))
         .map(|c| c.get(1).map(|m| m.as_str().to_string()).unwrap_or_default())
-        .map(|s| s.lines().map(|x| x.trim().to_string()).filter(|x| !x.is_empty() && x.chars().count() >= 4).collect())
+        .map(|s| {
+            s.lines()
+                .map(|x| x.trim().to_string())
+                .filter(|x| !x.is_empty() && x.chars().count() >= 4)
+                .collect()
+        })
         .unwrap_or_default();
 
     // ===== 十二时辰完整明细（直接从 HTML 表格解析） =====
     let hour_rows = parse_hour_table(&html);
-    let shichens = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
-    let time_ranges = [
-        "23:00-00:59", "01:00-02:59", "03:00-04:59", "05:00-06:59",
-        "07:00-08:59", "09:00-10:59", "11:00-12:59", "13:00-14:59",
-        "15:00-16:59", "17:00-18:59", "19:00-20:59", "21:00-22:59",
+    let shichens = [
+        "子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥",
     ];
-    let get_row = |label: &str| -> Vec<String> {
-        hour_rows.get(label).cloned().unwrap_or_default()
-    };
+    let time_ranges = [
+        "23:00-00:59",
+        "01:00-02:59",
+        "03:00-04:59",
+        "05:00-06:59",
+        "07:00-08:59",
+        "09:00-10:59",
+        "11:00-12:59",
+        "13:00-14:59",
+        "15:00-16:59",
+        "17:00-18:59",
+        "19:00-20:59",
+        "21:00-22:59",
+    ];
+    let get_row =
+        |label: &str| -> Vec<String> { hour_rows.get(label).cloned().unwrap_or_default() };
     let split_words = |s: &str| -> Vec<String> {
         s.split(|c: char| c == ' ' || c == '\t' || c == '　')
             .map(|t| t.trim().to_string())
@@ -607,9 +733,7 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
     };
     let mut hours: Vec<serde_json::Value> = Vec::with_capacity(12);
     for (i, sc) in shichens.iter().enumerate() {
-        let get = |k: &str| -> String {
-            get_row(k).get(i).cloned().unwrap_or_default()
-        };
+        let get = |k: &str| -> String { get_row(k).get(i).cloned().unwrap_or_default() };
         let fortune = get("吉凶");
         let fortune_str: &str = if fortune.contains("吉") && !fortune.contains("凶") {
             "吉"
@@ -638,72 +762,144 @@ async fn huangli_lookup(date: String) -> Result<serde_json::Value, String> {
         }));
     }
 
-    // 构造结果
+    // 构造结果：空串/空数组/空子项对象不写入，避免前端 `|| fallback` 被 truthy 空容器截获
     let mut obj = serde_json::Map::new();
     obj.insert("date".into(), serde_json::Value::String(date.clone()));
-    obj.insert("lunar".into(), serde_json::Value::String(lunar_full.clone()));
-    obj.insert("ganzhiYear".into(), serde_json::Value::String(ganzhi_year.clone()));
-    obj.insert("ganzhiMonth".into(), serde_json::Value::String(ganzhi_month.clone()));
-    obj.insert("ganzhiDay".into(), serde_json::Value::String(ganzhi_day.clone()));
-    obj.insert("zodiac".into(), serde_json::Value::String(zodiac.clone()));
-    obj.insert("constellation".into(), serde_json::Value::String(constellation.clone()));
-    if !wuxing_year.is_empty() { obj.insert("wuxingYear".into(), serde_json::Value::String(wuxing_year.clone())); }
-    if !wuxing_month.is_empty() { obj.insert("wuxingMonth".into(), serde_json::Value::String(wuxing_month.clone())); }
-    if !wuxing_day.is_empty() { obj.insert("wuxingDay".into(), serde_json::Value::String(wuxing_day.clone())); }
-    if !wuxing_numeric.is_empty() { obj.insert("wuxingNumeric".into(), serde_json::Value::String(wuxing_numeric.clone())); }
-    obj.insert("solarFull".into(), serde_json::Value::String(solar_full.clone()));
-    obj.insert("lunarFull".into(), serde_json::Value::String(lunar_full.clone()));
-    obj.insert("pillars".into(), serde_json::Value::String(pillars.clone()));
+    for (k, v) in [
+        ("lunar", &lunar_full),
+        ("ganzhiYear", &ganzhi_year),
+        ("ganzhiMonth", &ganzhi_month),
+        ("ganzhiDay", &ganzhi_day),
+        ("zodiac", &zodiac),
+        ("constellation", &constellation),
+        ("wuxingYear", &wuxing_year),
+        ("wuxingMonth", &wuxing_month),
+        ("wuxingDay", &wuxing_day),
+        ("wuxingNumeric", &wuxing_numeric),
+        ("solarFull", &solar_full),
+        ("lunarFull", &lunar_full),
+        ("pillars", &pillars),
+        ("dutyGod", &duty_god),
+        ("twelveStar", &twelve_star),
+        ("liuYao", &liu_yao),
+        ("riLu", &ri_lu),
+        ("caiShen", &cai_shen),
+        ("xiShen", &xi_shen),
+        ("fuShen", &fu_shen),
+        ("chong", &chong),
+        ("starSign", &star_sign),
+        ("riHu", &ri_hu),
+        ("twelveStarPoem", &twelve_star_poem),
+        ("starSignPoem", &star_sign_poem),
+    ] {
+        if !v.is_empty() {
+            obj.insert(k.into(), serde_json::Value::String(v.clone()));
+        }
+    }
     let t0 = terms.first().cloned().unwrap_or_default();
     let t1 = terms.get(1).cloned().unwrap_or_default();
-    obj.insert("solarTerm".into(), serde_json::json!({"name": t0.split_whitespace().next().unwrap_or(""), "date": t0, "time": ""}));
-    obj.insert("nextSolarTerm".into(), serde_json::json!({"name": t1.split_whitespace().next().unwrap_or(""), "date": t1, "time": ""}));
-    if !duty_god.is_empty() { obj.insert("dutyGod".into(), serde_json::Value::String(duty_god.clone())); }
-    if !twelve_star.is_empty() { obj.insert("twelveStar".into(), serde_json::Value::String(twelve_star.clone())); }
-    if !liu_yao.is_empty() { obj.insert("liuYao".into(), serde_json::Value::String(liu_yao.clone())); }
-    if !ri_lu.is_empty() { obj.insert("riLu".into(), serde_json::Value::String(ri_lu.clone())); }
-    obj.insert("lunarYearDays".into(), serde_json::json!({
-        "year": ganzhi_year.clone(),
-        "total": lunar_year_days_total.parse::<i32>().unwrap_or(0),
-        "range": lunar_year_range,
-        "passed": lunar_year_passed.parse::<i32>().unwrap_or(0),
-        "remaining": lunar_year_remaining.parse::<i32>().unwrap_or(0),
-    }));
-    obj.insert("monthState".into(), serde_json::json!({
-        "monthOrder": month_order,
-        "phenology": phenology,
-        "phase": phase,
-    }));
-    obj.insert("yi".into(), serde_json::Value::Array(yi.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("ji".into(), serde_json::Value::Array(ji.into_iter().map(serde_json::Value::String).collect()));
-    if !cai_shen.is_empty() { obj.insert("caiShen".into(), serde_json::Value::String(cai_shen.clone())); }
-    if !xi_shen.is_empty() { obj.insert("xiShen".into(), serde_json::Value::String(xi_shen.clone())); }
-    if !fu_shen.is_empty() { obj.insert("fuShen".into(), serde_json::Value::String(fu_shen.clone())); }
-    obj.insert("guiShen".into(), serde_json::json!({"yang": gui_yang, "yin": gui_yin}));
-    obj.insert("taiShen".into(), serde_json::json!({"month": taishen_month, "day": taishen_day, "direction": taishen_direction}));
-    obj.insert("chong".into(), serde_json::Value::String(chong));
-    obj.insert("luckyGods".into(), serde_json::Value::Array(lucky_gods.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("evilGods".into(), serde_json::Value::Array(evil_gods.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("pengzu".into(), serde_json::Value::Array(pengzu_lines.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("daLianLuckyHours".into(), serde_json::Value::Array(da_lian_lucky_hours.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("kongWang".into(), serde_json::json!({"year": kong_year, "month": kong_month, "day": kong_day}));
-    obj.insert("nineStar".into(), serde_json::json!({"name": nine_star_desc.clone(), "description": nine_star_desc, "poem": ""}));
-    obj.insert("starSign".into(), serde_json::Value::String(star_sign));
-    obj.insert("riHu".into(), serde_json::Value::String(ri_hu));
-    obj.insert("chongHe".into(), serde_json::Value::Array(chong_he.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("sanSha".into(), serde_json::json!({"year": san_sha_year, "month": san_sha_month, "day": san_sha_day}));
-    obj.insert("qiSha".into(), serde_json::json!({"year": qi_sha_year, "month": qi_sha_month, "day": qi_sha_day}));
-    obj.insert("suiSha".into(), serde_json::json!({"year": sui_sha, "month": yue_sha}));
-    obj.insert("luoshu".into(), serde_json::json!({"name": "", "poem": luoshu_poem, "interpretation": ""}));
-    obj.insert("gua".into(), serde_json::json!({"name": gua_name, "description": ""}));
-    obj.insert("hours".into(), serde_json::Value::Array(hours));
-    obj.insert("twelveStarPoem".into(), serde_json::Value::String(twelve_star_poem));
-    obj.insert("starSignPoem".into(), serde_json::Value::String(star_sign_poem));
-    obj.insert("dimu".into(), serde_json::Value::Array(dimu.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("dimuPoem".into(), serde_json::Value::Array(dimu_poem.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("harvestPoem".into(), serde_json::Value::Array(harvest.into_iter().map(serde_json::Value::String).collect()));
-    obj.insert("marriageTable".into(), serde_json::json!({"forbidden": Vec::<String>::new(), "allowed": Vec::<String>::new()}));
-    obj.insert("source".into(), serde_json::Value::String("huangli123.net".to_string()));
+    if !t0.is_empty() {
+        obj.insert("solarTerm".into(), serde_json::json!({"name": t0.split_whitespace().next().unwrap_or(""), "date": t0, "time": ""}));
+    }
+    if !t1.is_empty() {
+        obj.insert("nextSolarTerm".into(), serde_json::json!({"name": t1.split_whitespace().next().unwrap_or(""), "date": t1, "time": ""}));
+    }
+    if !lunar_year_days_total.is_empty() || !lunar_year_range.is_empty() {
+        obj.insert(
+            "lunarYearDays".into(),
+            serde_json::json!({
+                "year": ganzhi_year,
+                "total": lunar_year_days_total.parse::<i32>().unwrap_or(0),
+                "range": lunar_year_range,
+                "passed": lunar_year_passed.parse::<i32>().unwrap_or(0),
+                "remaining": lunar_year_remaining.parse::<i32>().unwrap_or(0),
+            }),
+        );
+    }
+    if !month_order.is_empty() || !phenology.is_empty() || !phase.is_empty() {
+        obj.insert(
+            "monthState".into(),
+            serde_json::json!({
+                "monthOrder": month_order,
+                "phenology": phenology,
+                "phase": phase,
+            }),
+        );
+    }
+    for (k, v) in [
+        ("yi", yi),
+        ("ji", ji),
+        ("luckyGods", lucky_gods),
+        ("evilGods", evil_gods),
+        ("pengzu", pengzu_lines),
+        ("daLianLuckyHours", da_lian_lucky_hours),
+        ("chongHe", chong_he),
+        ("dimu", dimu),
+        ("dimuPoem", dimu_poem),
+        ("harvestPoem", harvest),
+    ] {
+        if !v.is_empty() {
+            obj.insert(
+                k.into(),
+                serde_json::Value::Array(v.into_iter().map(serde_json::Value::String).collect()),
+            );
+        }
+    }
+    if !gui_yang.is_empty() || !gui_yin.is_empty() {
+        obj.insert(
+            "guiShen".into(),
+            serde_json::json!({"yang": gui_yang, "yin": gui_yin}),
+        );
+    }
+    if !taishen_month.is_empty() || !taishen_day.is_empty() || !taishen_direction.is_empty() {
+        obj.insert("taiShen".into(), serde_json::json!({"month": taishen_month, "day": taishen_day, "direction": taishen_direction}));
+    }
+    if !kong_year.is_empty() || !kong_month.is_empty() || !kong_day.is_empty() {
+        obj.insert(
+            "kongWang".into(),
+            serde_json::json!({"year": kong_year, "month": kong_month, "day": kong_day}),
+        );
+    }
+    if !nine_star_desc.is_empty() {
+        obj.insert("nineStar".into(), serde_json::json!({"name": nine_star_desc.clone(), "description": nine_star_desc, "poem": ""}));
+    }
+    if !san_sha_year.is_empty() || !san_sha_month.is_empty() || !san_sha_day.is_empty() {
+        obj.insert(
+            "sanSha".into(),
+            serde_json::json!({"year": san_sha_year, "month": san_sha_month, "day": san_sha_day}),
+        );
+    }
+    if !qi_sha_year.is_empty() || !qi_sha_month.is_empty() || !qi_sha_day.is_empty() {
+        obj.insert(
+            "qiSha".into(),
+            serde_json::json!({"year": qi_sha_year, "month": qi_sha_month, "day": qi_sha_day}),
+        );
+    }
+    if !sui_sha.is_empty() || !yue_sha.is_empty() {
+        obj.insert(
+            "suiSha".into(),
+            serde_json::json!({"year": sui_sha, "month": yue_sha}),
+        );
+    }
+    if !luoshu_poem.is_empty() {
+        obj.insert(
+            "luoshu".into(),
+            serde_json::json!({"name": "", "poem": luoshu_poem, "interpretation": ""}),
+        );
+    }
+    if !gua_name.is_empty() {
+        obj.insert(
+            "gua".into(),
+            serde_json::json!({"name": gua_name, "description": ""}),
+        );
+    }
+    if !hour_rows.is_empty() {
+        obj.insert("hours".into(), serde_json::Value::Array(hours));
+    }
+    obj.insert(
+        "source".into(),
+        serde_json::Value::String("huangli123.net".to_string()),
+    );
     Ok(serde_json::Value::Object(obj))
 }
 
@@ -720,6 +916,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             ai::ai_models,
             ai::ai_chat_stream,
+            ai::ai_cancel_stream,
             ai::ai_chat_test,
             kv::kv_load_all,
             kv::kv_read,
@@ -745,9 +942,11 @@ pub fn run() {
 /// WebView2 下 window.open 不可靠，故不走浏览器弹窗。
 #[tauri::command]
 fn save_print_html(html: String) -> Result<String, String> {
+    static PRINT_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let dir = std::env::temp_dir().join("mingxuan-print");
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建临时目录失败：{e}"))?;
-    let path = dir.join(format!("report-{}.html", chrono_timestamp()));
+    let seq = PRINT_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = dir.join(format!("report-{}-{seq}.html", chrono_timestamp()));
     kv::atomic_write_file(&path, html.as_bytes()).map_err(|e| format!("写入打印文件失败：{e}"))?;
     Ok(path.to_string_lossy().to_string())
 }
@@ -755,8 +954,37 @@ fn save_print_html(html: String) -> Result<String, String> {
 fn chrono_timestamp() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
+        .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn huangli_ganzhi_and_nayin_parse_three_char_nayin() {
+        let text = "公历2026年7月18日\n丙午年\n属马\n天河水\n乙未月\n属羊\n沙中金\n癸巳日\n属蛇\n长流水\n老黄历所宜\n";
+        let re = regex::Regex::new(r"(\w{2})年\s*属\w\s*(\w{4})").unwrap();
+        assert!(re.captures(text).is_none());
+        assert!(regex::Regex::new(r"\w{2}").unwrap().is_match("丙午"));
+
+        let parsed = parse_ganzhi_nayin(text);
+        assert_eq!(parsed[0], ("丙午".to_string(), "天河水".to_string()));
+        assert_eq!(parsed[1], ("乙未".to_string(), "沙中金".to_string()));
+        assert_eq!(parsed[2], ("癸巳".to_string(), "长流水".to_string()));
+    }
+
+    #[test]
+    fn save_print_html_does_not_overwrite_same_millisecond() {
+        let p1 = save_print_html("<p>1</p>".to_string()).unwrap();
+        let p2 = save_print_html("<p>2</p>".to_string()).unwrap();
+        assert_ne!(p1, p2);
+        assert!(std::fs::read_to_string(&p1).unwrap().contains('1'));
+        assert!(std::fs::read_to_string(&p2).unwrap().contains('2'));
+        let _ = std::fs::remove_file(p1);
+        let _ = std::fs::remove_file(p2);
+    }
 }
 
 /// 简易 URL 编码

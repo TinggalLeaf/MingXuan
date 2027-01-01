@@ -68,10 +68,14 @@ export default function LiuYaoThrow({
 }: LiuYaoThrowProps) {
   const [rolling, setRolling] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const completeTimerRef = useRef<number | null>(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     return () => {
       if (timerRef.current != null) window.clearTimeout(timerRef.current);
+      if (completeTimerRef.current != null) window.clearTimeout(completeTimerRef.current);
     };
   }, []);
 
@@ -91,13 +95,17 @@ export default function LiuYaoThrow({
         subtitle: `${POS_NAME[pos] ?? toCnNum(pos + 1)}爻 · ${r.total === 6 || r.total === 9 ? "动爻" : "静爻"}落定`,
         duration: 1800,
       });
-      if (yaos.length + 1 === 6 && onComplete) {
-        window.setTimeout(() => onComplete(), 250);
+      if (yaos.length + 1 === 6 && onCompleteRef.current) {
+        completeTimerRef.current = window.setTimeout(() => onCompleteRef.current?.(), 250);
       }
     }, 380);
   };
 
   const handleReset = () => {
+    if (completeTimerRef.current != null) {
+      window.clearTimeout(completeTimerRef.current);
+      completeTimerRef.current = null;
+    }
     setYaos([]);
     setCoinThrows([]);
   };

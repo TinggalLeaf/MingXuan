@@ -8,6 +8,39 @@ interface GanzhiData {
   hourBranch: string;
 }
 
+let cachedSecondKey = "";
+let cachedGanzhiData: GanzhiData | null = null;
+
+function computeGanzhi(now: Date): GanzhiData | null {
+  const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}-${now.getSeconds()}`;
+  if (key === cachedSecondKey) return cachedGanzhiData;
+  cachedSecondKey = key;
+  try {
+    const st = SolarTime.fromYmdHms(
+      now.getFullYear(), now.getMonth() + 1, now.getDate(),
+      now.getHours(), now.getMinutes(), now.getSeconds()
+    );
+    const lh = st.getLunarHour();
+    const ec = lh.getEightChar();
+    const hourGz = String(ec.getHour());
+    const pillars = [
+      { label: "年柱", gz: String(ec.getYear()) },
+      { label: "月柱", gz: String(ec.getMonth()) },
+      { label: "日柱", gz: String(ec.getDay()) },
+      { label: "时柱", gz: hourGz },
+    ];
+    cachedGanzhiData = {
+      pillars,
+      gzText: pillars.map((p) => p.gz).join(" "),
+      lunar: `农历${lh.getLunarDay().getLunarMonth().getName()}${lh.getLunarDay().getName()}`,
+      hourBranch: `${hourGz.slice(1)}时`,
+    };
+  } catch {
+    cachedGanzhiData = null;
+  }
+  return cachedGanzhiData;
+}
+
 export default function GanzhiClock({ compact = false }: { compact?: boolean }) {
   const [now, setNow] = useState(() => new Date());
 
@@ -16,31 +49,7 @@ export default function GanzhiClock({ compact = false }: { compact?: boolean }) 
     return () => clearInterval(t);
   }, []);
 
-  const data: GanzhiData | null = (() => {
-    try {
-      const st = SolarTime.fromYmdHms(
-        now.getFullYear(), now.getMonth() + 1, now.getDate(),
-        now.getHours(), now.getMinutes(), now.getSeconds()
-      );
-      const lh = st.getLunarHour();
-      const ec = lh.getEightChar();
-      const hourGz = String(ec.getHour());
-      const pillars = [
-        { label: "年柱", gz: String(ec.getYear()) },
-        { label: "月柱", gz: String(ec.getMonth()) },
-        { label: "日柱", gz: String(ec.getDay()) },
-        { label: "时柱", gz: hourGz },
-      ];
-      return {
-        pillars,
-        gzText: pillars.map((p) => p.gz).join(" "),
-        lunar: `农历${lh.getLunarDay().getLunarMonth().getName()}${lh.getLunarDay().getName()}`,
-        hourBranch: `${hourGz.slice(1)}时`,
-      };
-    } catch {
-      return null;
-    }
-  })();
+  const data = computeGanzhi(now);
 
   const pad = (n: number) => String(n).padStart(2, "0");
   const clock = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;

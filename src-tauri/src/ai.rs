@@ -70,13 +70,22 @@ pub async fn ai_models(base_url: String, api_key: String) -> Result<Vec<String>,
     if !api_key.trim().is_empty() {
         req = req.bearer_auth(api_key.trim());
     }
-    let res = req.send().await.map_err(|e| format!("模型列表请求失败：{e}"))?;
+    let res = req
+        .send()
+        .await
+        .map_err(|e| format!("模型列表请求失败：{e}"))?;
     if !res.status().is_success() {
         let status = res.status();
         let text = res.text().await.unwrap_or_default();
-        return Err(format!("模型服务返回 HTTP {status}：{}", preview(&text, 200)));
+        return Err(format!(
+            "模型服务返回 HTTP {status}：{}",
+            preview(&text, 200)
+        ));
     }
-    let body: ModelsResponse = res.json().await.map_err(|e| format!("模型列表解析失败：{e}"))?;
+    let body: ModelsResponse = res
+        .json()
+        .await
+        .map_err(|e| format!("模型列表解析失败：{e}"))?;
     let mut out: Vec<String> = body
         .data
         .unwrap_or_default()
@@ -90,6 +99,27 @@ pub async fn ai_models(base_url: String, api_key: String) -> Result<Vec<String>,
     Ok(out)
 }
 
+fn stream_cancellers(
+) -> &'static std::sync::Mutex<std::collections::HashMap<String, tokio::sync::watch::Sender<bool>>>
+{
+    static REGISTRY: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, tokio::sync::watch::Sender<bool>>>,
+    > = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+#[tauri::command]
+pub async fn ai_cancel_stream(request_id: String) -> Result<(), String> {
+    if let Some(tx) = stream_cancellers()
+        .lock()
+        .map_err(|e| e.to_string())?
+        .remove(&request_id)
+    {
+        let _ = tx.send(true);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn ai_chat_stream(
     base_url: String,
@@ -97,68 +127,100 @@ pub async fn ai_chat_stream(
     model: String,
     messages: Vec<ChatMessage>,
     on_event: Channel<String>,
+    request_id: Option<String>,
 ) -> Result<(), String> {
-    let base = normalize_base(&base_url);
-    if base.is_empty() {
-        return Err("请填写模型服务 Base URL".to_string());
+    let (tx, mut rx) = tokio::sync::watch::channel(false);
+    if let Some(id) = &request_id {
+        stream_cancellers()
+            .lock()
+            .map_err(|e| e.to_string())?
+            .insert(id.clone(), tx);
     }
-    let url = format!("{base}/v1/chat/completions");
-    let mut req = http_client(Duration::from_secs(300))
-        .post(&url)
-        .header("User-Agent", HTTP_USER_AGENT)
-        .header("Accept", "text/event-stream, application/json")
-        .json(&serde_json::json!({
-            "model": model,
-            "messages": messages,
-            "stream": true,
-            "temperature": 0.7
-        }));
-    if !api_key.trim().is_empty() {
-        req = req.bearer_auth(api_key.trim());
-    }
-    let res = req.send().await.map_err(|e| format!("AI 请求失败：{e}"))?;
-    if !res.status().is_success() {
-        let status = res.status();
-        let text = res.text().await.unwrap_or_default();
-        return Err(format!("AI 服务返回 HTTP {status}：{}", preview(&text, 200)));
-    }
-
-    let is_sse = res
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_ascii_lowercase().contains("text/event-stream"))
-        .unwrap_or(false);
-
-    if !is_sse {
-        let bytes = res.bytes().await.map_err(|e| format!("响应读取失败：{e}"))?;
-        let text = String::from_utf8_lossy(&bytes);
-        let trimmed = text.trim_start();
-        if trimmed.starts_with("data:") || trimmed.contains("\ndata:") || trimmed.contains("\r\ndata:") {
-            return emit_parsed_events(&bytes, &on_event, true).await;
+    let fut = async move {
+        let base = normalize_base(&base_url);
+        if base.is_empty() {
+            return Err("请填写模型服务 Base URL".to_string());
         }
-        let v: serde_json::Value =
-            serde_json::from_slice(&bytes).map_err(|e| format!("非流式响应 JSON 解析失败：{e}"))?;
-        let content = v
-            .get("choices")
-            .and_then(|c| c.get(0))
-            .and_then(|c| c.get("message"))
-            .and_then(|m| m.get("content"))
-            .and_then(|x| x.as_str())
-            .unwrap_or("");
-        let chunk = serde_json::json!({
+        let url = format!("{base}/v1/chat/completions");
+        let mut req = http_client(Duration::from_secs(300))
+            .post(&url)
+            .header("User-Agent", HTTP_USER_AGENT)
+            .header("Accept", "text/event-stream, application/json")
+            .json(&serde_json::json!({
+                "model": model,
+                "messages": messages,
+                "stream": true,
+                "temperature": 0.7
+            }));
+        if !api_key.trim().is_empty() {
+            req = req.bearer_auth(api_key.trim());
+        }
+        let res = req.send().await.map_err(|e| format!("AI 请求失败：{e}"))?;
+        if !res.status().is_success() {
+            let status = res.status();
+            let text = res.text().await.unwrap_or_default();
+            return Err(format!(
+                "AI 服务返回 HTTP {status}：{}",
+                preview(&text, 200)
+            ));
+        }
+
+        let is_sse = res
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.to_ascii_lowercase().contains("text/event-stream"))
+            .unwrap_or(false);
+
+        if !is_sse {
+            let bytes = res
+                .bytes()
+                .await
+                .map_err(|e| format!("响应读取失败：{e}"))?;
+            let text = String::from_utf8_lossy(&bytes);
+            let trimmed = text.trim_start();
+            if trimmed.starts_with("data:")
+                || trimmed.contains("\ndata:")
+                || trimmed.contains("\r\ndata:")
+            {
+                return emit_parsed_events(&bytes, &on_event, true).await;
+            }
+            let v: serde_json::Value = serde_json::from_slice(&bytes)
+                .map_err(|e| format!("非流式响应 JSON 解析失败：{e}"))?;
+            let content = v
+                .get("choices")
+                .and_then(|c| c.get(0))
+                .and_then(|c| c.get("message"))
+                .and_then(|m| m.get("content"))
+                .and_then(|x| x.as_str())
+                .unwrap_or("");
+            let chunk = serde_json::json!({
             "object": "chat.completion.chunk",
             "choices": [{ "index": 0, "delta": { "role": "assistant", "content": content }, "finish_reason": serde_json::Value::Null }]
         })
         .to_string();
-        on_event.send(chunk).map_err(|e| format!("通道推送失败：{e}"))?;
-        on_event
-            .send("[DONE]".to_string())
-            .map_err(|e| format!("通道推送失败：{e}"))?;
-        return Ok(());
-    }
+            on_event
+                .send(chunk)
+                .map_err(|e| format!("通道推送失败：{e}"))?;
+            on_event
+                .send("[DONE]".to_string())
+                .map_err(|e| format!("通道推送失败：{e}"))?;
+            return Ok(());
+        }
 
-    pump_sse(res, &on_event).await
+        pump_sse(res, &on_event).await
+    };
+
+    let result = tokio::select! {
+        _ = rx.changed() => Ok(()),
+        r = fut => r,
+    };
+    if let Some(id) = &request_id {
+        if let Ok(mut map) = stream_cancellers().lock() {
+            map.remove(id);
+        }
+    }
+    result
 }
 
 async fn emit_parsed_events(
@@ -168,7 +230,11 @@ async fn emit_parsed_events(
 ) -> Result<(), String> {
     let mut parser = SseParser::default();
     let first = parser.push(bytes);
-    let rest = if already_complete { parser.finish() } else { Vec::new() };
+    let rest = if already_complete {
+        parser.finish()
+    } else {
+        Vec::new()
+    };
     let mut done_sent = false;
     send_events(first.into_iter().chain(rest), on_event, &mut done_sent).await?;
     if !done_sent {
@@ -319,7 +385,11 @@ async fn pump_sse(res: reqwest::Response, on_event: &Channel<String>) -> Result<
 }
 
 #[tauri::command]
-pub async fn ai_chat_test(base_url: String, api_key: String, model: String) -> Result<String, String> {
+pub async fn ai_chat_test(
+    base_url: String,
+    api_key: String,
+    model: String,
+) -> Result<String, String> {
     let base = normalize_base(&base_url);
     if base.is_empty() {
         return Err("请填写模型服务 Base URL".to_string());
@@ -342,9 +412,15 @@ pub async fn ai_chat_test(base_url: String, api_key: String, model: String) -> R
     if !res.status().is_success() {
         let status = res.status();
         let text = res.text().await.unwrap_or_default();
-        return Err(format!("AI 服务返回 HTTP {status}：{}", preview(&text, 200)));
+        return Err(format!(
+            "AI 服务返回 HTTP {status}：{}",
+            preview(&text, 200)
+        ));
     }
-    let body: serde_json::Value = res.json().await.map_err(|e| format!("测试响应解析失败：{e}"))?;
+    let body: serde_json::Value = res
+        .json()
+        .await
+        .map_err(|e| format!("测试响应解析失败：{e}"))?;
     let content = body
         .get("choices")
         .and_then(|c| c.get(0))
@@ -365,13 +441,34 @@ mod tests {
 
     #[test]
     fn normalize_base_handles_common_suffixes() {
-        assert_eq!(normalize_base("https://api.openai.com/v1/"), "https://api.openai.com");
-        assert_eq!(normalize_base("  http://localhost:8000  "), "http://localhost:8000");
-        assert_eq!(normalize_base("https://open.bigmodel.cn/api/paas/v4"), "https://open.bigmodel.cn/api/paas/v4");
-        assert_eq!(normalize_base("https://api.openai.com/v1/chat/completions"), "https://api.openai.com");
-        assert_eq!(normalize_base("https://api.openai.com/chat/completions/v1/"), "https://api.openai.com");
-        assert_eq!(normalize_base("https://api.openai.com/v1/models/"), "https://api.openai.com");
-        assert_eq!(normalize_base("https://api.openai.com/v1/v1/"), "https://api.openai.com");
+        assert_eq!(
+            normalize_base("https://api.openai.com/v1/"),
+            "https://api.openai.com"
+        );
+        assert_eq!(
+            normalize_base("  http://localhost:8000  "),
+            "http://localhost:8000"
+        );
+        assert_eq!(
+            normalize_base("https://open.bigmodel.cn/api/paas/v4"),
+            "https://open.bigmodel.cn/api/paas/v4"
+        );
+        assert_eq!(
+            normalize_base("https://api.openai.com/v1/chat/completions"),
+            "https://api.openai.com"
+        );
+        assert_eq!(
+            normalize_base("https://api.openai.com/chat/completions/v1/"),
+            "https://api.openai.com"
+        );
+        assert_eq!(
+            normalize_base("https://api.openai.com/v1/models/"),
+            "https://api.openai.com"
+        );
+        assert_eq!(
+            normalize_base("https://api.openai.com/v1/v1/"),
+            "https://api.openai.com"
+        );
     }
 
     #[test]
@@ -386,7 +483,10 @@ mod tests {
         events.extend(parser.push(&bytes[split2..]));
         events.extend(parser.finish());
         assert_eq!(events.len(), 1);
-        assert_eq!(events[0], "{\"choices\":[{\"delta\":{\"content\":\"你好，梦境\"}}]}");
+        assert_eq!(
+            events[0],
+            "{\"choices\":[{\"delta\":{\"content\":\"你好，梦境\"}}]}"
+        );
         let v: serde_json::Value = serde_json::from_str(&events[0]).unwrap();
         assert_eq!(v["choices"][0]["delta"]["content"], "你好，梦境");
     }
@@ -438,7 +538,11 @@ mod tests {
                     let headers = String::from_utf8_lossy(&buf[..pos]).to_string();
                     let cl = headers
                         .lines()
-                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok()))
+                        .find_map(|l| {
+                            l.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .and_then(|v| v.trim().parse::<usize>().ok())
+                        })
                         .unwrap_or(0);
                     if buf.len() >= pos + 4 + cl {
                         break;
@@ -465,17 +569,23 @@ mod tests {
             "200 OK",
             "{\"data\":[{\"id\":\"b\"},{\"id\":\" a \"},{\"id\":\"a\"},{\"id\":\"\"},{}]}",
         ));
-        let models = ai_models(format!("{base}/v1/"), "  sk-test  ".to_string()).await.unwrap();
+        let models = ai_models(format!("{base}/v1/"), "  sk-test  ".to_string())
+            .await
+            .unwrap();
         assert_eq!(models, vec!["a".to_string(), "b".to_string()]);
         let req = req_rx.recv().unwrap();
         assert!(req.starts_with("GET /v1/models HTTP/1.1"));
-        assert!(req.to_ascii_lowercase().contains("authorization: bearer sk-test"));
+        assert!(req
+            .to_ascii_lowercase()
+            .contains("authorization: bearer sk-test"));
 
         let (base2, req_rx2) = spawn_http_once(http_response(
             "200 OK",
             "{\"choices\":[{\"message\":{\"content\":\"通\"}}]}",
         ));
-        let reply = ai_chat_test(base2, "".to_string(), "demo-model".to_string()).await.unwrap();
+        let reply = ai_chat_test(base2, "".to_string(), "demo-model".to_string())
+            .await
+            .unwrap();
         assert_eq!(reply, "通");
         let req2 = req_rx2.recv().unwrap();
         assert!(req2.starts_with("POST /v1/chat/completions HTTP/1.1"));

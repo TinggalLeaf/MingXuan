@@ -46,17 +46,17 @@ const LIU_HAI: string[][] = [
 ];
 
 const TIAN_GAN_KE: ReadonlySet<string> = new Set([
-  "甲庚", "庚甲",
-  "乙辛", "辛乙",
-  "丙壬", "壬丙",
-  "丁癸", "癸丁",
-  "戊乙", "乙戊",
-  "己甲", "甲己",
+  "甲戊", "戊甲", "乙己", "己乙",
+  "丙庚", "庚丙", "丁辛", "辛丁",
+  "戊壬", "壬戊", "己癸", "癸己",
+  "庚甲", "甲庚", "辛乙", "乙辛",
+  "壬丙", "丙壬", "癸丁", "丁癸",
 ]);
 
 /** 判定两条地支对之间的关系类型（不含天克地冲与岁运并临）。 */
 export function branchRelation(a: string, b: string): RelationKind | null {
-  if (!a || !b || a === b) return null;
+  if (!a || !b) return null;
+  if (a === b) return ZI_XING.includes(a) ? "三刑" : null;
   for (const pair of SIX_CHONG) {
     if (a === pair[0] && b === pair[1]) return "六冲";
     if (a === pair[1] && b === pair[0]) return "六冲";
@@ -72,7 +72,6 @@ export function branchRelation(a: string, b: string): RelationKind | null {
   for (const triple of SAN_XING) {
     if (triple.includes(a) && triple.includes(b) && a !== b) return "三刑";
   }
-  if (ZI_XING.includes(a) && a === b) return "三刑";
   return null;
 }
 
@@ -103,6 +102,6 @@ export function detectSanHui(branchList: string[]): { hit: boolean; triple?: str
 
 /** 天克地冲：天干相克 且 地支相冲。 */
 export function isTianKeDiChong(ganA: string, zhiA: string, ganB: string, zhiB: string): boolean {
-  if (!branchRelation(zhiA, zhiB)) return false;
+  if (branchRelation(zhiA, zhiB) !== "六冲") return false;
   return TIAN_GAN_KE.has(ganA + ganB);
 }

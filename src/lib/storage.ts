@@ -118,7 +118,8 @@ async function drainLoop(): Promise<void> {
   while (pendingOps.size > 0) {
     const batch = Array.from(pendingOps.entries());
     for (const [key] of batch) pendingOps.delete(key);
-    for (const [key, op] of batch) {
+    for (let i = 0; i < batch.length; i++) {
+      const [key, op] = batch[i];
       try {
         if (op.kind === "set") {
           await invoke("kv_write", { key, value: op.raw });
@@ -126,7 +127,10 @@ async function drainLoop(): Promise<void> {
           await invoke("kv_remove", { key });
         }
       } catch (err) {
-        if (!pendingOps.has(key)) pendingOps.set(key, op);
+        for (let j = i; j < batch.length; j++) {
+          const [pendingKey, pendingOp] = batch[j];
+          if (!pendingOps.has(pendingKey)) pendingOps.set(pendingKey, pendingOp);
+        }
         throw err;
       }
     }

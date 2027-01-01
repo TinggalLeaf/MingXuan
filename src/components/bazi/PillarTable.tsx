@@ -173,7 +173,7 @@ export default function PillarTable({ chart }: PillarTableProps) {
                   <div className="flex flex-wrap gap-1">
                     {shenSha.map((s, sIdx) => (
                       <TermTip
-                        key={s}
+                        key={`${s}-${sIdx}`}
                         term={s}
                         text={explainOf(SHENSHA_EXPLAIN, s)}
                         className={`anim-pop rounded-[2px] border px-1.5 py-0.5 text-[10px] ${shenShaBadgeClass(classifyShenSha(s))}`}
@@ -194,7 +194,7 @@ export default function PillarTable({ chart }: PillarTableProps) {
           <div className="flex flex-wrap gap-1.5">
             {globalShenSha.map((s, sIdx) => (
               <TermTip
-                key={s}
+                key={`${s}-${sIdx}`}
                 term={s}
                 text={explainOf(SHENSHA_EXPLAIN, s)}
                 className={`anim-pop rounded-[2px] border px-2 py-0.5 text-[11px] ${shenShaBadgeClass(classifyShenSha(s))}`}

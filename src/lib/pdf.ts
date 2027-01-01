@@ -196,7 +196,7 @@ export function markdownToHtmlForPdf(text: string): string {
       if (!t) return "";
       const inlined = t
         .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-        .replace(/^#{1,4}\s+(.+)$/, "<strong>$1</strong>");
+        .replace(/^#{1,4}\s+(.+)$/gm, "<strong>$1</strong>");
       return `<p>${inlined.replace(/\n/g, "<br/>")}</p>`;
     })
     .join("");

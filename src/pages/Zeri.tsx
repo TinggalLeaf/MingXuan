@@ -83,7 +83,7 @@ function computeBase(date: Date) {
   const hours = cycleDay.getHours();
   return {
     solarName: sd.getName(),
-    week: week.getName(),
+    week: `星期${week.getName()}`,
     lunarMonthInChinese: lunar.getLunarMonth().getName(),
     lunarDayInChinese: lunar.getName(),
     ganzhiYear: lunar.getYearSixtyCycle().getName(),
@@ -130,6 +130,9 @@ function mergeData(date: Date, remote: Partial<HuangliDay> | null): HuangliDay {
   const r: any = remote ?? {};
   return {
     date: formatDate(date),
+    week: r.week || base.week,
+    festival: r.festival || base.festivalName || "",
+    legalHoliday: r.legalHoliday || base.legalName || "",
     lunar: r.lunar || `${base.lunarMonthInChinese}月${base.lunarDayInChinese}`,
     ganzhiYear: r.ganzhiYear || base.ganzhiYear,
     ganzhiMonth: r.ganzhiMonth || base.ganzhiMonth,

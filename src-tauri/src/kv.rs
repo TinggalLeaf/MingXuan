@@ -18,8 +18,13 @@ pub fn validate_key(key: &str) -> Result<(), String> {
     if key.starts_with('.') || key.contains("..") {
         return Err(format!("非法 KV key：{key}"));
     }
-    if !key.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')) {
-        return Err(format!("KV key 仅允许字母、数字、点、下划线、连字符：{key}"));
+    if !key
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    {
+        return Err(format!(
+            "KV key 仅允许字母、数字、点、下划线、连字符：{key}"
+        ));
     }
     Ok(())
 }
@@ -48,7 +53,8 @@ fn atomic_write_unlocked(path: &Path, data: &[u8]) -> Result<(), String> {
 
     let write_result = (|| -> Result<(), String> {
         let mut f = File::create(&tmp).map_err(|e| format!("创建临时文件失败：{e}"))?;
-        f.write_all(data).map_err(|e| format!("写入临时文件失败：{e}"))?;
+        f.write_all(data)
+            .map_err(|e| format!("写入临时文件失败：{e}"))?;
         f.sync_all().map_err(|e| format!("刷盘失败：{e}"))?;
         drop(f);
         match fs::rename(&tmp, path) {
@@ -87,16 +93,21 @@ fn kv_load_all_in(base_dir: &Path) -> Result<Vec<(String, String)>, String> {
     let mut out = Vec::new();
     for entry in fs::read_dir(&dir).map_err(|e| format!("读取 KV 目录失败：{e}"))? {
         let entry = entry.map_err(|e| format!("读取 KV 目录项失败：{e}"))?;
-        let ft = entry.file_type().map_err(|e| format!("读取文件类型失败：{e}"))?;
+        let ft = entry
+            .file_type()
+            .map_err(|e| format!("读取文件类型失败：{e}"))?;
         if !ft.is_file() {
             continue;
         }
         let name = entry.file_name().to_string_lossy().to_string();
-        let Some(key) = name.strip_suffix(FILE_SUFFIX) else { continue };
+        let Some(key) = name.strip_suffix(FILE_SUFFIX) else {
+            continue;
+        };
         if validate_key(key).is_err() {
             continue;
         }
-        let value = fs::read_to_string(entry.path()).map_err(|e| format!("读取 KV 文件 {name} 失败：{e}"))?;
+        let value = fs::read_to_string(entry.path())
+            .map_err(|e| format!("读取 KV 文件 {name} 失败：{e}"))?;
         out.push((key.to_string(), value));
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
@@ -135,24 +146,36 @@ fn app_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("无法定位应用数据目录：{e}"))
 }
 
-#[tauri::command]
-pub fn kv_load_all(app: tauri::AppHandle) -> Result<Vec<(String, String)>, String> {
-    kv_load_all_in(&app_data_dir(&app)?)
+async fn run_blocking_io<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| format!("文件存储任务异常：{e}"))?
 }
 
 #[tauri::command]
-pub fn kv_read(app: tauri::AppHandle, key: String) -> Result<Option<String>, String> {
-    kv_read_in(&app_data_dir(&app)?, &key)
+pub async fn kv_load_all(app: tauri::AppHandle) -> Result<Vec<(String, String)>, String> {
+    let dir = app_data_dir(&app)?;
+    run_blocking_io(move || kv_load_all_in(&dir)).await
 }
 
 #[tauri::command]
-pub fn kv_write(app: tauri::AppHandle, key: String, value: String) -> Result<(), String> {
-    kv_write_in(&app_data_dir(&app)?, &key, &value)
+pub async fn kv_read(app: tauri::AppHandle, key: String) -> Result<Option<String>, String> {
+    let dir = app_data_dir(&app)?;
+    run_blocking_io(move || kv_read_in(&dir, &key)).await
 }
 
 #[tauri::command]
-pub fn kv_remove(app: tauri::AppHandle, key: String) -> Result<(), String> {
-    kv_remove_in(&app_data_dir(&app)?, &key)
+pub async fn kv_write(app: tauri::AppHandle, key: String, value: String) -> Result<(), String> {
+    let dir = app_data_dir(&app)?;
+    run_blocking_io(move || kv_write_in(&dir, &key, &value)).await
+}
+
+#[tauri::command]
+pub async fn kv_remove(app: tauri::AppHandle, key: String) -> Result<(), String> {
+    let dir = app_data_dir(&app)?;
+    run_blocking_io(move || kv_remove_in(&dir, &key)).await
 }
 
 fn profiles_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -160,20 +183,23 @@ fn profiles_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-pub fn read_profiles(app: tauri::AppHandle) -> Result<String, String> {
+pub async fn read_profiles(app: tauri::AppHandle) -> Result<String, String> {
     let path = profiles_path(&app)?;
-    let _guard = IO_LOCK.lock();
-    match fs::read_to_string(&path) {
-        Ok(s) => Ok(s),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok("[]".to_string()),
-        Err(e) => Err(format!("读取存档失败：{e}")),
-    }
+    run_blocking_io(move || {
+        let _guard = IO_LOCK.lock();
+        match fs::read_to_string(&path) {
+            Ok(s) => Ok(s),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok("[]".to_string()),
+            Err(e) => Err(format!("读取存档失败：{e}")),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn write_profiles(app: tauri::AppHandle, json: String) -> Result<(), String> {
+pub async fn write_profiles(app: tauri::AppHandle, json: String) -> Result<(), String> {
     let path = profiles_path(&app)?;
-    atomic_write_file(&path, json.as_bytes())
+    run_blocking_io(move || atomic_write_file(&path, json.as_bytes())).await
 }
 
 #[cfg(test)]
@@ -189,7 +215,10 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
-        std::env::temp_dir().join(format!("mingxuan-kv-{label}-{}-{nanos}-{seq}", std::process::id()))
+        std::env::temp_dir().join(format!(
+            "mingxuan-kv-{label}-{}-{nanos}-{seq}",
+            std::process::id()
+        ))
     }
 
     #[test]
@@ -197,7 +226,10 @@ mod tests {
         let base = temp_base("roundtrip");
         assert!(kv_load_all_in(&base).unwrap().is_empty());
         kv_write_in(&base, "mingxuan.test.a", "{\"v\":\"梦境\"}").unwrap();
-        assert_eq!(kv_read_in(&base, "mingxuan.test.a").unwrap().as_deref(), Some("{\"v\":\"梦境\"}"));
+        assert_eq!(
+            kv_read_in(&base, "mingxuan.test.a").unwrap().as_deref(),
+            Some("{\"v\":\"梦境\"}")
+        );
         kv_write_in(&base, "mingxuan.test.a", "{\"v\":2}").unwrap();
         kv_write_in(&base, "mingxuan.test.b", "[1,2,3]").unwrap();
         assert_eq!(
@@ -221,7 +253,17 @@ mod tests {
 
     #[test]
     fn kv_rejects_path_traversal_and_illegal_keys() {
-        for bad in ["", "..", "../x", "a/b", "a\\b", "a..b", ".hidden", "中文key", "a b"] {
+        for bad in [
+            "",
+            "..",
+            "../x",
+            "a/b",
+            "a\\b",
+            "a..b",
+            ".hidden",
+            "中文key",
+            "a b",
+        ] {
             assert!(validate_key(bad).is_err(), "should reject {bad:?}");
         }
         assert!(validate_key("mingxuan.ai.settings_2-ok").is_ok());

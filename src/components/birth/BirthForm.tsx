@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BirthProfile } from "mingyu-core";
 import { paipanDefaults } from "@/lib/config";
 import {
@@ -36,6 +36,12 @@ export interface BirthFormProps {
 }
 
 const currentYear = new Date().getFullYear();
+
+function shichenStartHour(idx: number): number {
+  if (idx <= 0) return 0;
+  if (idx >= 12) return 23;
+  return idx * 2 - 1;
+}
 
 /**
  * 共享出生档案表单：公历/农历、时辰/精确时分、真太阳时开关、出生地点搜索。
@@ -81,23 +87,34 @@ export default function BirthForm({
     return () => window.removeEventListener("mx-profiles-changed", onChange);
   }, []);
 
+  const locRequestId = useRef(0);
+
   // 地点输入防抖搜索
   useEffect(() => {
-    if (!locQuery.trim() || locQuery.trim().length < 1) {
+    const query = locQuery.trim();
+    const requestId = ++locRequestId.current;
+    if (!query) {
       setLocResults([]);
+      setLocLoading(false);
       return;
     }
     const ctrl = setTimeout(async () => {
       setLocLoading(true);
       try {
-        const r = await searchLocation(locQuery);
-        setLocResults(r);
+        const r = await searchLocation(query);
+        if (requestId === locRequestId.current) setLocResults(r);
+      } catch {
+        if (requestId === locRequestId.current) setLocResults([]);
       } finally {
-        setLocLoading(false);
+        if (requestId === locRequestId.current) setLocLoading(false);
       }
     }, 300);
     return () => clearTimeout(ctrl);
   }, [locQuery]);
+
+  useEffect(() => () => {
+    locRequestId.current += 1;
+  }, []);
 
   function applyLocation(r: LocationResult) {
     setLocationName(r.name);
@@ -122,6 +139,11 @@ export default function BirthForm({
       setTimeMode("precise");
       setHour(b.hour);
       setMinute(b.minute ?? 0);
+    } else if (b.timeIndex !== undefined && b.useTrueSolarTime) {
+      setTimeMode("precise");
+      setHour(shichenStartHour(b.timeIndex));
+      setMinute(0);
+      setTimeIndex(b.timeIndex);
     } else if (b.timeIndex !== undefined) {
       setTimeMode("shichen");
       setTimeIndex(b.timeIndex);
@@ -327,14 +349,14 @@ export default function BirthForm({
           <span className="font-song text-xs tracking-wider mb-1 block">记时方式</span>
           <Select
             className="input-xuan w-full"
-            value={timeMode}
+            value={useTrueSolarTime ? "precise" : timeMode}
             onChange={(e) => setTimeMode(e.target.value as "shichen" | "precise")}
           >
-            <option value="shichen">传统时辰</option>
+            <option value="shichen" disabled={useTrueSolarTime}>传统时辰</option>
             <option value="precise">精确时分</option>
           </Select>
         </label>
-        {timeMode === "shichen" ? (
+        {timeMode === "shichen" && !useTrueSolarTime ? (
           <label className="block">
             <span className="font-song text-xs tracking-wider mb-1 block">出生时辰</span>
             <Select
@@ -377,7 +399,15 @@ export default function BirthForm({
           <input
             type="checkbox"
             checked={useTrueSolarTime}
-            onChange={(e) => setUseTrueSolarTime(e.target.checked)}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setUseTrueSolarTime(checked);
+              if (checked && timeMode !== "precise") {
+                setHour(shichenStartHour(timeIndex));
+                setMinute(0);
+                setTimeMode("precise");
+              }
+            }}
             className="accent-gold-500"
           />
           使用真太阳时（需经度，用于精确排盘）

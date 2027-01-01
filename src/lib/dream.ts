@@ -125,9 +125,17 @@ function readFavorites(): string[] {
 function readHistory(): DreamHistoryItem[] {
   const raw = storageGet<unknown>(LS_HISTORY, []);
   if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((x): x is DreamHistoryItem => !!x && typeof x === "object" && typeof (x as DreamHistoryItem).id === "string" && typeof (x as DreamHistoryItem).query === "string")
-    .slice(0, 50);
+  const seen = new Set<string>();
+  const out: DreamHistoryItem[] = [];
+  for (const x of raw) {
+    if (!x || typeof x !== "object" || typeof (x as DreamHistoryItem).id !== "string" || typeof (x as DreamHistoryItem).query !== "string") continue;
+    const item = x as DreamHistoryItem;
+    if (seen.has(item.query)) continue;
+    seen.add(item.query);
+    out.push(item);
+    if (out.length >= 50) break;
+  }
+  return out;
 }
 
 function rebuildCache(): void {
@@ -340,7 +348,13 @@ export function mergeDreams(entries: Omit<DreamEntry, "id" | "updatedAt" | "sour
   const nextDeleted = new Set(deletedSet);
   for (const e of entries) {
     if (!e || typeof e.title !== "string" || !e.title) continue;
-    const id = hashId(e.title);
+    const baseId = hashId(e.title);
+    let id = baseId;
+    for (let n = 1; ; n++) {
+      const existing = nextCustom.get(id) ?? defaultMap.get(id);
+      if (!existing || existing.title === e.title) break;
+      id = `${baseId}_${n}`;
+    }
     const now = Date.now();
     nextCustom.set(id, {
       ...e,
@@ -411,7 +425,7 @@ export function getDreamHistory(): DreamHistoryItem[] {
 
 export function pushDreamHistory(item: Omit<DreamHistoryItem, "createdAt">) {
   ensureInitialized();
-  historyCache = [{ ...item, createdAt: Date.now() }, ...historyCache].slice(0, 50);
+  historyCache = [{ ...item, createdAt: Date.now() }, ...historyCache.filter((h) => h.query !== item.query)].slice(0, 50);
   runBatch(() => {
     storageSet(LS_HISTORY, historyCache);
   });

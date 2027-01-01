@@ -17,10 +17,7 @@ const SIGN_GLYPH: Record<string, string> = {
   射手: "♐", 摩羯: "♑", 水瓶: "♒", 双鱼: "♓",
 };
 
-/** 把黄道经度（0–360）映射到 SVG 角度。
- *  传统占星盘 ASC 在左侧（9 点），MC 在上（12 点），DESC 在右（3 点），IC 在下（6 点）。
- *  黄道自 ASC 起逆时针进入白羊 → 金牛 → … → 双鱼。
- *  SVG 屏幕坐标 y 轴朝下，因此"白羊"放左侧 180°，"巨蟹"放上方 270°。
+/** 把黄道经度（0–360）映射到 SVG 角度：白羊 0° 在左侧 180°，与行星、四轴共用同一映射。
  *  注意 SVG 中 0° = (1, 0) 右，90° = (0, 1) 下，270° = (0, -1) 上。
  */
 function lonToAngle(lon: number): number {
@@ -88,8 +85,8 @@ export default function AstrolabeWheel({ data }: AstrolabeWheelProps) {
 
           {/* 12 星座扇形背景 */}
           {SIGN_ORDER.map((sign, i) => {
-            const start = (ascAngle + i * 30 - 15 + 360) % 360;
-            const end = (start + 30) % 360;
+            const start = lonToAngle(i * 30);
+            const end = lonToAngle(i * 30 + 30);
             const a1 = polar(R_OUTER, start, CX, CY);
             const a2 = polar(R_OUTER, end, CX, CY);
             const a3 = polar(R_SIGN, end, CX, CY);
@@ -106,9 +103,9 @@ export default function AstrolabeWheel({ data }: AstrolabeWheelProps) {
             );
           })}
 
-          {/* 星座符号（每个宫位中线） */}
+          {/* 星座符号（每个星座区间中线） */}
           {SIGN_ORDER.map((sign, i) => {
-            const mid = (ascAngle + i * 30 + 360) % 360;
+            const mid = lonToAngle(i * 30 + 15);
             const [x, y] = polar((R_OUTER + R_SIGN) / 2, mid, CX, CY);
             return (
               <text
@@ -145,7 +142,7 @@ export default function AstrolabeWheel({ data }: AstrolabeWheelProps) {
 
           {/* 宫位数字标签 */}
           {Array.from({ length: 12 }).map((_, i) => {
-            const angle = (ascAngle + i * 30 + 360) % 360;
+            const angle = (ascAngle + i * 30 + 15) % 360;
             const [x, y] = polar((R_HOUSE + R_SIGN) / 2, angle, CX, CY);
             return (
               <text
@@ -268,7 +265,7 @@ export default function AstrolabeWheel({ data }: AstrolabeWheelProps) {
         </svg>
       </div>
       <p className="mt-2 text-center text-[10px] text-paper-500">
-        黄道从 ASC 起逆绘 · 红色为四轴 · 虚线为相位 · 红色字为逆行
+        黄道按绝对经度绘制 · 红色为四轴 · 虚线为相位 · 红色字为逆行
       </p>
     </div>
   );

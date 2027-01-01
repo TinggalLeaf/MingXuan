@@ -75,6 +75,32 @@ describe("防抖队列与 flushStorage", () => {
     expect(JSON.parse(writes[0][1].value)).toEqual({ v: 3 });
   });
 
+  it("批次写入中途失败时已删出队列的后续 key 不丢失，恢复后重试且不被旧值覆盖", async () => {
+    const k1 = nextKey("retry1");
+    const k2 = nextKey("retry2");
+    const k3 = nextKey("retry3");
+    let fail = true;
+    invokeMock.mockImplementation((cmd: string, args: { key?: string }) => {
+      if (fail && cmd === "kv_write" && args.key === k1) return Promise.reject(new Error("disk full"));
+      return Promise.resolve(undefined);
+    });
+    storageSet(k1, 1);
+    storageSet(k2, 2);
+    storageSet(k3, 3);
+
+    await expect(flushStorage()).rejects.toThrow("disk full");
+    expect(invokeMock.mock.calls.filter(([cmd, a]) => cmd === "kv_write" && a.key === k2)).toHaveLength(0);
+
+    fail = false;
+    storageSet(k1, 99);
+    await flushStorage();
+    const writesFor = (k: string) => invokeMock.mock.calls.filter(([cmd, a]) => cmd === "kv_write" && a.key === k);
+    expect(writesFor(k1)).toHaveLength(2);
+    expect(JSON.parse(writesFor(k1)[1][1].value)).toBe(99);
+    expect(writesFor(k2)).toHaveLength(1);
+    expect(writesFor(k3)).toHaveLength(1);
+  });
+
   it("flushStorage 立即清队列并等待 Rust 写入完成后才 resolve", async () => {
     const key = nextKey("flush");
     let release!: () => void;

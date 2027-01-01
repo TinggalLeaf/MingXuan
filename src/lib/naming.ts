@@ -16,13 +16,7 @@ import { isTauri } from "./env";
 
 // ===== 笔画查询（本地 Unihan 数据） =====
 
-const NUMBER_STROKES: Record<string, number> = {
-  "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
-  "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
-};
-
 export function getStroke(ch: string): number {
-  if (NUMBER_STROKES[ch] !== undefined) return NUMBER_STROKES[ch];
   const v = (strokeData as Record<string, number>)[ch];
   return typeof v === "number" ? v : 0;
 }

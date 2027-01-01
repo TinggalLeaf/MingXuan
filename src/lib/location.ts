@@ -93,7 +93,7 @@ async function searchAmap(q: string, apiKey: string): Promise<LocationResult[]> 
           name: [p.name, p.address].filter(Boolean).join(" ").slice(0, 80),
           longitude: lng,
           latitude: lat,
-          timezone: Math.round(lng / 15),
+          timezone: 8,
           code: p.adcode,
           source: "amap",
           raw: p,
@@ -104,11 +104,12 @@ async function searchAmap(q: string, apiKey: string): Promise<LocationResult[]> 
       for (const c of data.suggestion.cities) {
         if (!c.location) continue;
         const [lng, lat] = c.location.split(",").map(Number);
+        if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
         out.push({
           name: c.name,
           longitude: lng,
           latitude: lat,
-          timezone: Math.round(lng / 15),
+          timezone: 8,
           code: c.adcode,
           source: "amap",
           raw: c,
@@ -143,7 +144,7 @@ async function searchBaidu(q: string, apiKey: string): Promise<LocationResult[]>
       name: [r.name, r.address].filter(Boolean).join(" ").slice(0, 80),
       longitude: r.location.lng,
       latitude: r.location.lat,
-      timezone: Math.round(r.location.lng / 15),
+      timezone: 8,
       code: r.adcode,
       source: "baidu",
       raw: r,
@@ -374,7 +375,7 @@ export async function searchLocation(q: string): Promise<LocationResult[]> {
       apiKey: cfg.apiKey,
       q,
     });
-    if (r && r.length) return r;
+    if (r && r.length) return r.map((item) => ({ ...item, timezone: 8 }));
   } catch {
     /* 非 Tauri 环境或后端命令缺失 */
   }
@@ -406,7 +407,7 @@ export async function reverseGeocode(lng: number, lat: number): Promise<Location
       latitude: lat,
     });
     if (name) {
-      return { name, longitude: lng, latitude: lat, timezone: Math.round(lng / 15), source: cfg.provider };
+      return { name, longitude: lng, latitude: lat, timezone: 8, source: cfg.provider };
     }
   } catch { /* ignore */ }
   return null;
@@ -426,7 +427,7 @@ export function getCurrentLocation(): Promise<LocationResult | null> {
             name: "当前位置",
             longitude: lng,
             latitude: lat,
-            timezone: Math.round(lng / 15),
+            timezone: 8,
             source: "local",
           },
         );

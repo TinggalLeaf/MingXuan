@@ -1,5 +1,6 @@
 
 import type { QizhengCalculationContext } from "mingyu-core/qizheng";
+import { getQizhengSignBranch } from "mingyu-core/qizheng";
 
 export interface QizhengContextProps {
   ctx: QizhengCalculationContext;
@@ -17,9 +18,9 @@ export default function QizhengContext({ ctx, mingGong, shenGong, mingZhu }: Qiz
         </h3>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
           <dt className="font-song text-xs tracking-wider self-center">命宫</dt>
-          <dd className="text-paper-200">第 <span className="font-song">{mingGong}</span> 宫</dd>
+          <dd className="text-paper-200"><span className="font-song">{getQizhengSignBranch(mingGong)}</span> 宫</dd>
           <dt className="font-song text-xs tracking-wider self-center">身宫</dt>
-          <dd className="text-paper-200">第 <span className="font-song">{shenGong}</span> 宫</dd>
+          <dd className="text-paper-200"><span className="font-song">{getQizhengSignBranch(shenGong)}</span> 宫</dd>
           <dt className="font-song text-xs tracking-wider self-center">命主</dt>
           <dd className="text-gold-300 font-bold font-song">{mingZhu}</dd>
           <dt className="font-song text-xs tracking-wider self-center">本地时间</dt>

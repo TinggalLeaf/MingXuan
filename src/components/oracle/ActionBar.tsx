@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export interface ActionBarProps {
   year: number;
@@ -23,6 +23,11 @@ export default function ActionBar({
 }: ActionBarProps) {
   const min = yearRange?.min ?? 1900;
   const max = yearRange?.max ?? 2100;
+  const [draft, setDraft] = useState(String(year));
+
+  useEffect(() => {
+    setDraft(String(year));
+  }, [year]);
 
   return (
     <section
@@ -35,11 +40,16 @@ export default function ActionBar({
           type="number"
           min={min}
           max={max}
-          value={year}
+          value={draft}
           onChange={(e) => {
-            const v = Number(e.target.value);
-            if (Number.isFinite(v)) onYearChange(Math.max(min, Math.min(max, Math.round(v))));
+            const raw = e.target.value;
+            setDraft(raw);
+            const v = Number(raw);
+            if (raw.trim() !== "" && Number.isFinite(v) && v >= min && v <= max) {
+              onYearChange(Math.round(v));
+            }
           }}
+          onBlur={() => setDraft(String(year))}
           className="input-xuan w-28 rounded-sm text-center tabular-nums"
         />
         <span className="text-xs text-paper-400">公元年份</span>

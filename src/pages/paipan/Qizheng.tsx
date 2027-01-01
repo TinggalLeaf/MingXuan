@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { BirthProfile } from "mingyu-core";
 import type { QizhengResult } from "mingyu-core/qizheng";
 import { birthProfileToQizhengInput } from "mingyu-core";
-import { generateQizheng } from "mingyu-core/qizheng";
+import { generateQizheng, getQizhengSignBranch } from "mingyu-core/qizheng";
 import BirthForm from "@/components/birth/BirthForm";
 import { triggerCultureFx } from "@/lib/culture-fx";
 import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
@@ -44,7 +44,7 @@ function QizhengClient() {
       setResult(data);
       triggerCultureFx("stars", {
         text: "七政四余",
-        subtitle: `命宫 ${data.mingGong} 宫 · 身宫 ${data.shenGong} 宫`,
+        subtitle: `命宫 ${getQizhengSignBranch(data.mingGong)} 宫 · 身宫 ${getQizhengSignBranch(data.shenGong)} 宫`,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

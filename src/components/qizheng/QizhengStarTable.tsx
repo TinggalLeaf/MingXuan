@@ -70,7 +70,7 @@ export default function QizhengStarTable({ stars }: QizhengStarTableProps) {
                 <td className="py-1.5 pr-2 text-paper-300">{s.sevenStar || "—"}</td>
                 <td className="py-1.5 pr-2">
                   <span className="text-gold-300">{s.signBranch}</span>
-                  <span className="ml-1 font-song text-xs">第 {s.palace} 宫</span>
+                  <span className="ml-1 font-song text-xs">{s.palace}</span>
                 </td>
                 <td className="py-1.5 pr-2 text-xs">
                   {s.retrograde ? (

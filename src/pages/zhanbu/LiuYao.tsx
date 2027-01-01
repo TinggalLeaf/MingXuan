@@ -1,5 +1,5 @@
 import Title from "@/components/Title";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { triggerCultureFx } from "@/lib/culture-fx";
 import { ClassicalPageHeader, CloudDivider } from "@/components/classical/Ornament";
@@ -52,6 +52,11 @@ function LiuYaoClient() {
   const [coinThrows, setCoinThrows] = useState<
     Array<{ coins: [2 | 3, 2 | 3, 2 | 3]; total: 6 | 7 | 8 | 9 }>
   >([]);
+  const coinThrowsRef = useRef(coinThrows);
+
+  useEffect(() => {
+    coinThrowsRef.current = coinThrows;
+  }, [coinThrows]);
   const [data, setData] = useState<LiuyaoData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,43 +101,29 @@ function LiuYaoClient() {
     setQuestion("");
   };
 
-  const throwBlock = useMemo(
-    () => (
-      <LiuYaoThrow
-        yaos={yaos}
-        setYaos={(v) => {
-          setYaos(v);
-          if (v.length === 6) {
-            // 自动起卦：coins 方法只传 coinThrows，库自动由三钱推算六爻
-            setTimeout(() => {
-              setError(null);
-              setBusy(true);
-              try {
-                const date = buildDate(customDate);
-                const opts: LiuyaoGenerationOptions = {
-                  method: "coins",
-                  coinThrows,
-                };
-                const res = generateLiuyao(date, opts);
-                setData(res);
-                triggerCultureFx("bagua", {
-                  text: res.originalName,
-                  subtitle: res.changedName ? `之 ${res.changedName} · ${res.palace.name}宫` : `${res.palace.name}宫 · 六爻成卦`,
-                });
-              } catch (e) {
-                setError(e instanceof Error ? e.message : "起卦失败");
-              } finally {
-                setBusy(false);
-              }
-            }, 50);
-          }
-        }}
-        coinThrows={coinThrows}
-        setCoinThrows={setCoinThrows}
-      />
-    ),
-    [yaos, coinThrows, customDate]
-  );
+  const onCoinComplete = () => {
+    const throws = coinThrowsRef.current;
+    if (throws.length !== 6) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const date = buildDate(customDate);
+      const opts: LiuyaoGenerationOptions = {
+        method: "coins",
+        coinThrows: throws,
+      };
+      const res = generateLiuyao(date, opts);
+      setData(res);
+      triggerCultureFx("bagua", {
+        text: res.originalName,
+        subtitle: res.changedName ? `之 ${res.changedName} · ${res.palace.name}宫` : `${res.palace.name}宫 · 六爻成卦`,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "起卦失败");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-12 sm:px-6">
@@ -165,7 +156,15 @@ function LiuYaoClient() {
         options={METHOD_OPTS}
       />
 
-      {method === "coins" && throwBlock}
+      {method === "coins" && (
+        <LiuYaoThrow
+          yaos={yaos}
+          setYaos={setYaos}
+          coinThrows={coinThrows}
+          setCoinThrows={setCoinThrows}
+          onComplete={onCoinComplete}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button

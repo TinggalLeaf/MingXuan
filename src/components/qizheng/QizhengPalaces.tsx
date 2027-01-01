@@ -1,5 +1,6 @@
 
 import type { QizhengStar, QizhengSignBranch } from "mingyu-core/qizheng";
+import { getQizhengSignBranch } from "mingyu-core/qizheng";
 
 export interface QizhengPalacesProps {
   palaces: { palace: string; signIndex: number; signBranch: QizhengSignBranch }[];
@@ -19,12 +20,12 @@ export default function QizhengPalaces({ palaces, stars, mingGong }: QizhengPala
     <div className="panel-console p-4 sm:p-5">
       <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-3 text-base">
         <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>十二宫位
-        <span className="ml-2 font-song text-xs">命宫 = 第 {mingGong} 宫</span>
+        <span className="ml-2 font-song text-xs">命宫落 {getQizhengSignBranch(mingGong)} 宫</span>
       </h3>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {palaces.map((p, idx) => {
           const starList = starsByPalace.get(p.palace) ?? [];
-          const isMing = idx + 1 === mingGong;
+          const isMing = p.signIndex === mingGong;
           return (
             <div
               key={p.signBranch}

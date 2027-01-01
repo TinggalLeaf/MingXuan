@@ -1,13 +1,18 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_SETTINGS,
   applySettings,
+  listAvailableFonts,
   loadSettings,
   saveSettings,
 } from "./settings";
 
 beforeEach(() => {
   localStorage.clear();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("loadSettings", () => {
@@ -71,5 +76,62 @@ describe("applySettings", () => {
     const stack = document.documentElement.style.getPropertyValue("--font-app");
     expect(stack).toContain('"LXGW WenKai"');
     expect(stack).toContain("system-ui");
+  });
+});
+
+describe("跟随系统主题", () => {
+  it("运行中切到 system 后监听 OS 换肤，切走 themeMode 后移除监听", () => {
+    let dark = false;
+    const listeners = new Set<(ev: MediaQueryListEvent) => void>();
+    const mql = {
+      get matches() { return dark; },
+      media: "(prefers-color-scheme: dark)",
+      onchange: null,
+      addEventListener: (_type: string, cb: (ev: MediaQueryListEvent) => void) => { listeners.add(cb); },
+      removeEventListener: (_type: string, cb: (ev: MediaQueryListEvent) => void) => { listeners.delete(cb); },
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => true,
+    };
+    vi.spyOn(window, "matchMedia").mockImplementation(() => mql as unknown as MediaQueryList);
+
+    saveSettings({ themeMode: "light" });
+    expect(listeners.size).toBe(0);
+
+    saveSettings({ themeMode: "system" });
+    expect(listeners.size).toBe(1);
+    expect(document.documentElement.dataset.theme).toBe("light");
+
+    dark = true;
+    for (const cb of listeners) cb({ matches: true } as MediaQueryListEvent);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+
+    saveSettings({ themeMode: "light" });
+    expect(listeners.size).toBe(0);
+    dark = false;
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+});
+
+describe("listAvailableFonts", () => {
+  it("候选字体与基准字体同名时按通用基准宽度比对，不误过滤微软雅黑和 Segoe UI", () => {
+    const installed: Record<string, number> = {
+      "Microsoft YaHei": 520,
+      "Segoe UI": 515,
+    };
+    const genericWidths: Record<string, number> = { monospace: 400, serif: 460, "sans-serif": 500 };
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const ff = this.style.fontFamily;
+      const quoted = ff.match(/^"([^"]+)"/)?.[1];
+      const fallback = ff.includes(",") ? ff.split(",")[1].trim() : ff;
+      const width = quoted && installed[quoted] ? installed[quoted] : genericWidths[fallback] ?? 500;
+      return { width } as DOMRect;
+    });
+
+    const fonts = listAvailableFonts();
+    expect(fonts).toContain("Microsoft YaHei");
+    expect(fonts).toContain("Segoe UI");
+    expect(fonts).not.toContain("Noto Serif SC");
+    expect(new Set(fonts).size).toBe(fonts.length);
   });
 });

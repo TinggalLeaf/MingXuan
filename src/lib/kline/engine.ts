@@ -60,6 +60,7 @@ interface LuckCycleMirror {
   isXiaoyun: boolean;
   type: string;
   years: LiunianInfoMirror[];
+  resolvedYears?: LiunianInfoMirror[];
 }
 
 const VALID_TEN_GODS: TenGodKey[] = [
@@ -127,23 +128,17 @@ function tenGodDelta(tg: TenGodKey): number {
 }
 
 /**
- * 大运基线：
- *   - 用神/喜神五行 对应的十神 70±
- *   - 闲神 / 中性 50
- *   - 忌神 35±
- *   - 凶神（仇神）25±
+ * 大运基线：喜用五行天干 70，忌神五行天干 32，其余 50；辰戌丑未支加 2。
  */
 function daYunBaseline(
   daYunGanZhi: string,
-  usefulGod: string,
-  avoidGod: string,
+  favorableWuxing: string[],
+  unfavorableWuxing: string[],
 ): { baseline: number; tenor: TenGodKey } {
   const gan = daYunGanZhi.charAt(0);
   const wx = getGanWuXing(gan);
-  const useful = usefulGod || "";
-  const avoid = avoidGod || "";
-  const isUseful = useful.includes(wx);
-  const isAvoid = avoid.includes(wx);
+  const isUseful = favorableWuxing.includes(wx);
+  const isAvoid = unfavorableWuxing.includes(wx);
 
   let baseline = 50;
   if (isUseful) baseline = 70;
@@ -188,11 +183,12 @@ function dimensionScores(
 
 /** 找该流年所属大运段（基于 luckInfo.cycles）。 */
 function findDaYunForAge(cycles: LuckCycleMirror[], age: number): LuckCycleMirror | undefined {
-  for (const c of cycles) {
-    const endAge = c.age + 9;
+  for (let i = 0; i < cycles.length; i++) {
+    const c = cycles[i];
+    const endAge = (cycles[i + 1]?.age ?? c.age + 10) - 1;
     if (age >= c.age && age <= endAge) return c;
   }
-  return cycles[0];
+  return undefined;
 }
 
 /**
@@ -224,9 +220,11 @@ function detectYearRelations(
     }
   }
 
-  const branchPool = [liuZhi, daYunGanZhi.charAt(1), ...natalZhis];
+  const natalSet = new Set(natalZhis);
+  const daYunZhi = daYunGanZhi.charAt(1);
+  const branchPool = [liuZhi, daYunZhi, ...natalZhis];
   const sanHe = detectSanHe(branchPool);
-  if (sanHe.hit && sanHe.triple) {
+  if (sanHe.hit && sanHe.triple && !sanHe.triple.every((b) => natalSet.has(b))) {
     facts.push({
       kind: "三合",
       between: `${sanHe.triple.join("、")} 三合成局`,
@@ -234,7 +232,7 @@ function detectYearRelations(
     });
   }
   const sanHui = detectSanHui(branchPool);
-  if (sanHui.hit && sanHui.triple) {
+  if (sanHui.hit && sanHui.triple && !sanHui.triple.every((b) => natalSet.has(b))) {
     facts.push({
       kind: "三会",
       between: `${sanHui.triple.join("、")} 三会成方`,
@@ -243,7 +241,6 @@ function detectYearRelations(
   }
 
   const daYunGan = daYunGanZhi.charAt(0);
-  const daYunZhi = daYunGanZhi.charAt(1);
   if (isTianKeDiChong(liuGan, liuZhi, daYunGan, daYunZhi)) {
     facts.push({
       kind: "天克地冲",
@@ -287,28 +284,34 @@ function buildReason(
 /** 引擎主入口 */
 export function computeKLine(input: KLineEngineInput): KLineEngineResult {
   const { chart, years } = input;
-  const cycles = (chart.luckInfo?.cycles ?? []) as unknown as LuckCycleMirror[];
-  const usefulGod = chart.analysis?.usefulGod?.useful ?? "";
-  const avoidGod = chart.analysis?.usefulGod?.avoid ?? "";
+  const allCycles = (chart.luckInfo?.cycles ?? []) as unknown as LuckCycleMirror[];
+  const cycles = allCycles.filter((c) => !c.isXiaoyun);
+  const favorableWuxing = chart.analysis?.usefulGod?.favorableWuxing ?? [];
+  const unfavorableWuxing = chart.analysis?.usefulGod?.unfavorableWuxing ?? [];
+  const dayMaster = chart.dayMaster.gan;
 
   const startYear = chart.solarDate.year;
   const startAge = 1;
 
   const daYun: DaYunSegment[] = cycles.slice(0, 12).map((c: LuckCycleMirror) => {
     const startAgeC = c.age;
-    const { baseline } = daYunBaseline(c.ganZhi, usefulGod, avoidGod);
+    const { baseline } = daYunBaseline(c.ganZhi, favorableWuxing, unfavorableWuxing);
     return {
       startAge: startAgeC,
       endAge: startAgeC + 9,
       ganZhi: c.ganZhi,
-      tenGod: asTenGod(c.ganZhi),
+      tenGod: asTenGod(getTenGod(c.ganZhi.charAt(0), dayMaster)),
       baseline,
     };
   });
 
-  const firstCycle = cycles[0];
-  const liunianList: LiunianInfoMirror[] | undefined = firstCycle?.years;
-  const dayMaster = chart.dayMaster.gan;
+  const liunianByYear = new Map<number, LiunianInfoMirror>();
+  for (const c of allCycles) {
+    const list = c.resolvedYears?.length ? c.resolvedYears : (c.years ?? []);
+    for (const ln of list) {
+      if (!liunianByYear.has(ln.year)) liunianByYear.set(ln.year, ln);
+    }
+  }
 
   const HEAVENLY = "甲乙丙丁戊己庚辛壬癸";
   const EARTHLY = "子丑寅卯辰巳午未申酉戌亥";
@@ -324,7 +327,7 @@ export function computeKLine(input: KLineEngineInput): KLineEngineResult {
     const age = startAge + i;
     const year = startYear + i;
 
-    const ln = liunianList?.[i];
+    const ln = liunianByYear.get(year);
     let liuGan: string;
     let liuZhi: string;
     if (ln) {
@@ -347,9 +350,9 @@ export function computeKLine(input: KLineEngineInput): KLineEngineResult {
     const main = HIDDEN_MAIN[liuZhi] ?? "甲";
     const tgZhi = asTenGod(getTenGod(main, dayMaster));
 
-    const dy = findDaYunForAge(cycles, age) ?? cycles[0];
+    const dy = findDaYunForAge(cycles, age);
     const daYunGanZhi = dy?.ganZhi ?? "";
-    const daYunBase = daYunBaseline(daYunGanZhi, usefulGod, avoidGod).baseline;
+    const daYunBase = dy ? daYunBaseline(daYunGanZhi, favorableWuxing, unfavorableWuxing).baseline : 50;
 
     const tgDelta = tenGodDelta(tenGod);
     const relations = detectYearRelations(liuGan, liuZhi, chart, daYunGanZhi);
@@ -372,8 +375,8 @@ export function computeKLine(input: KLineEngineInput): KLineEngineResult {
       ganZhi: liuGanZhi,
       tenGod,
       tenGodZhi: tgZhi,
-      daYun: daYunGanZhi,
-      daYunStartAge: dy?.age ?? 0,
+      daYun: dy?.ganZhi ?? "童限",
+      daYunStartAge: dy?.age ?? 1,
       wuxing: getZhiWuXing(liuZhi),
       relations,
       open: round1(open),

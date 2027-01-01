@@ -4,7 +4,7 @@
  * ECharts candlestick + markArea（按大运段着色）+ dataZoom 滚轮缩放
  */
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { ECharts, EChartsOption } from "echarts";
 import EChart from "./EChart";
 import type { KLineEngineResult } from "@/lib/kline/types";
@@ -34,7 +34,13 @@ export default function KlineChart({
     [onSelectYear],
   );
 
+  const prevDataRef = useRef<KLineEngineResult | null>(null);
+  useEffect(() => {
+    prevDataRef.current = data;
+  }, [data]);
+
   const option: EChartsOption = useMemo(() => {
+    const resetZoom = prevDataRef.current !== data;
     const upColor = colorMode === "cn" ? "#c8402a" : "#3d7a5e";
     const downColor = colorMode === "cn" ? "#3d7a5e" : "#c8402a";
     const upBorder = colorMode === "cn" ? "#e05a3a" : "#5a9b7d";
@@ -47,35 +53,38 @@ export default function KlineChart({
 
     const markAreaData = data.daYun
       .filter((seg) => seg.startAge <= lastPointAge)
-      .map((seg, idx) => {
-        const startYear = data.points.find((p) => p.age === seg.startAge)?.year ?? 0;
-        const lastInSeg = [...data.points].reverse().find((p) => p.age <= seg.endAge);
-        const endYear = lastInSeg?.year ?? (data.points[data.points.length - 1]?.year ?? 0);
+      .flatMap((seg, idx) => {
+        const startIdx = data.points.findIndex((p) => p.age >= seg.startAge && p.age <= seg.endAge);
+        if (startIdx < 0) return [];
+        let endIdx = startIdx;
+        while (endIdx + 1 < data.points.length && data.points[endIdx + 1].age <= seg.endAge) endIdx++;
         return [
-          {
-            name: seg.ganZhi,
-            xAxis: startYear,
-            itemStyle: {
-              color: idx % 2 === 0 ? "rgba(201,164,92,0.05)" : "rgba(192,57,43,0.04)",
-              borderColor: "rgba(201,164,92,0.18)",
-              borderWidth: 1,
+          [
+            {
+              name: seg.ganZhi,
+              xAxis: dates[startIdx],
+              itemStyle: {
+                color: idx % 2 === 0 ? "rgba(201,164,92,0.05)" : "rgba(192,57,43,0.04)",
+                borderColor: "rgba(201,164,92,0.18)",
+                borderWidth: 1,
+              },
+              label: {
+                show: true,
+                position: "insideTop" as const,
+                color: "#d9b876",
+                fontFamily: "var(--font-song)",
+                fontSize: 11,
+                formatter: seg.ganZhi,
+              },
             },
-            label: {
-              show: true,
-              position: "insideTop" as const,
-              color: "#d9b876",
-              fontFamily: "var(--font-song)",
-              fontSize: 11,
-              formatter: seg.ganZhi,
-            },
-          },
-          { xAxis: endYear },
-        ] as Array<Record<string, unknown>>;
+            { xAxis: dates[endIdx] },
+          ] as Array<Record<string, unknown>>,
+        ];
       });
 
-    const markPointData = data.points.map((p) => ({
+    const markPointData = data.points.map((p, idx) => ({
       name: p.ganZhi,
-      coord: [p.year, p.high] as [number, number],
+      coord: [dates[idx], p.high] as [string, number],
       value: p.ganZhi,
       itemStyle: {
         color: p.close >= p.open ? upColor : downColor,
@@ -152,8 +161,7 @@ export default function KlineChart({
       dataZoom: [
         {
           type: "inside",
-          start: 0,
-          end: 100,
+          ...(resetZoom ? { start: 0, end: 100 } : {}),
           zoomOnMouseWheel: true,
           moveOnMouseMove: true,
           moveOnMouseWheel: false,
@@ -162,8 +170,7 @@ export default function KlineChart({
           type: "slider",
           height: 22,
           bottom: 16,
-          start: 0,
-          end: 100,
+          ...(resetZoom ? { start: 0, end: 100 } : {}),
           backgroundColor: "rgba(31,27,20,0.6)",
           borderColor: "rgba(201,164,92,0.2)",
           fillerColor: "rgba(201,164,92,0.18)",

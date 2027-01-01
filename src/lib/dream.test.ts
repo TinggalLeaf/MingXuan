@@ -64,6 +64,27 @@ describe("梦境资料库存储优化", () => {
     expect(getDreamHistory()).toHaveLength(50);
   });
 
+  it("历史按查询去重且保留最新一条", () => {
+    const id = getAllDreams()[0].id;
+    pushDreamHistory({ id: "h_1", query: "梦见蛇", matchedIds: [id] });
+    pushDreamHistory({ id: "h_2", query: "梦见蛇", matchedIds: [id], aiAnswer: "新解" });
+    pushDreamHistory({ id: "h_3", query: "梦见水", matchedIds: [id] });
+    expect(getDreamHistory().map((h) => h.id)).toEqual(["h_3", "h_2"]);
+    initDreamDb();
+    expect(getDreamHistory().map((h) => h.id)).toEqual(["h_3", "h_2"]);
+  });
+
+  it("mergeDreams 遇到哈希碰撞时保留不同标题条目并可重复合入", () => {
+    const beforeCount = getAllDreams().length;
+    const make = (title: string, content: string) => ({ title, category: "其它" as const, summary: "", content, tags: [] });
+    mergeDreams([make("梦见Aa", "条目一"), make("梦见BB", "条目二")]);
+    expect(getAllDreams().length).toBe(beforeCount + 2);
+    mergeDreams([make("梦见Aa", "条目一更新"), make("梦见BB", "条目二更新")]);
+    expect(getAllDreams().length).toBe(beforeCount + 2);
+    expect(searchByKeyword("条目一更新").some((e) => e.title === "梦见Aa")).toBe(true);
+    expect(searchByKeyword("条目二更新").some((e) => e.title === "梦见BB")).toBe(true);
+  });
+
   it("旧版巨型 mingxuan.dream.db 迁移 custom 后删除，损坏 JSON 也安全清理", () => {
     const def = DEFAULT_DREAM_DB[0];
     const legacy = [

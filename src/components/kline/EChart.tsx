@@ -26,6 +26,10 @@ export default function EChart({
 }: EChartProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<ECharts | null>(null);
+  const optionRef = useRef(option);
+  const onChartReadyRef = useRef(onChartReady);
+  optionRef.current = option;
+  onChartReadyRef.current = onChartReady;
 
   useEffect(() => {
     let disposed = false;
@@ -34,9 +38,9 @@ export default function EChart({
       const echarts = await import("echarts");
       if (disposed || !ref.current) return;
       chart = echarts.init(ref.current);
-      chart.setOption(option);
+      chart.setOption(optionRef.current);
       chartRef.current = chart;
-      onChartReady?.(chart);
+      onChartReadyRef.current?.(chart);
     })();
     return () => {
       disposed = true;
