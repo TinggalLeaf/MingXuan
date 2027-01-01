@@ -39,6 +39,114 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run release.yml -R "${{ github.repository }}" --ref "${{ steps.rp.outputs.tag_name }}" -f tag="${{ steps.rp.outputs.tag_name }}"
 
+  build-arch:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel shadow git nodejs npm pnpm rust xz ca-certificates \
+            webkit2gtk-4.1 gtk3 libayatana-appindicator librsvg openssl \
+            patchelf xdotool xdg-utils github-cli
+
+      - uses: actions/checkout@v4
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build Tauri app (binary)
+        run: pnpm tauri build --no-bundle --ci
+
+      - name: Package Arch package (.pkg.tar.xz)
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          version="${version//-/_}"
+          version="${version:-0.0.0}"
+          bin="src-tauri/target/release/ming-xuan"
+          if [ ! -x "$bin" ]; then
+            echo "::error::Binary not found at $bin"
+            exit 1
+          fi
+
+          useradd -m builder 2>/dev/null || true
+          workdir="$(mktemp -d)"
+          out=/tmp/mingxuan-arch-out
+          rm -rf "$out"
+          mkdir -p "$out" "$workdir/icons"
+          cp "$bin" "$workdir/ming-xuan"
+          cp src-tauri/icons/32x32.png src-tauri/icons/64x64.png \
+             src-tauri/icons/128x128.png src-tauri/icons/128x128@2x.png \
+             src-tauri/icons/icon.png "$workdir/icons/"
+
+          cat > "$workdir/mingxuan.desktop" <<'EOF'
+          [Desktop Entry]
+          Categories=Utility;
+          Comment=中华玄学综合排盘
+          Exec=ming-xuan
+          Icon=mingxuan
+          Name=明玄
+          Terminal=false
+          Type=Application
+          EOF
+
+          cat > "$workdir/PKGBUILD" <<EOF
+          pkgname=mingxuan
+          pkgver=${version}
+          pkgrel=1
+          pkgdesc="明玄 · 中华玄学综合排盘"
+          arch=('x86_64')
+          url="https://github.com/${GITHUB_REPOSITORY}"
+          license=('MIT')
+          depends=('gtk3' 'webkit2gtk-4.1' 'libayatana-appindicator' 'librsvg' 'openssl' 'xdg-utils')
+          options=('!debug')
+          package() {
+            install -Dm755 "${workdir}/ming-xuan" "\$pkgdir/usr/bin/ming-xuan"
+            install -Dm644 "${workdir}/mingxuan.desktop" "\$pkgdir/usr/share/applications/mingxuan.desktop"
+            install -Dm644 "${workdir}/icons/32x32.png" "\$pkgdir/usr/share/icons/hicolor/32x32/apps/mingxuan.png"
+            install -Dm644 "${workdir}/icons/64x64.png" "\$pkgdir/usr/share/icons/hicolor/64x64/apps/mingxuan.png"
+            install -Dm644 "${workdir}/icons/128x128.png" "\$pkgdir/usr/share/icons/hicolor/128x128/apps/mingxuan.png"
+            install -Dm644 "${workdir}/icons/128x128@2x.png" "\$pkgdir/usr/share/icons/hicolor/256x256/apps/mingxuan.png"
+            install -Dm644 "${workdir}/icons/icon.png" "\$pkgdir/usr/share/icons/hicolor/512x512/apps/mingxuan.png"
+          }
+          EOF
+
+          cp /etc/makepkg.conf "$workdir/makepkg.conf"
+          printf "\nPKGEXT='.pkg.tar.xz'\n" >> "$workdir/makepkg.conf"
+          chown -R builder:builder "$workdir" "$out"
+          su -s /bin/bash builder -c "cd '$workdir' && PKGDEST='$out' makepkg -f --noconfirm --config '$workdir/makepkg.conf'"
+
+          pkgfile="$out/mingxuan-${version}-1-x86_64.pkg.tar.xz"
+          if [ ! -f "$pkgfile" ]; then
+            echo "::error::Arch package not found at $pkgfile"
+            ls -la "$out"
+            exit 1
+          fi
+          mv "$pkgfile" "$out/MingXuan_${TAG}_linux-x64.pkg.tar.xz"
+
+      - name: Upload Arch package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          files=(/tmp/mingxuan-arch-out/*.pkg.tar.xz)
+          ((${#files[@]})) || { echo "::error::no Arch package found"; exit 1; }
+          echo "Uploading ${#files[@]} file(s) for Arch Linux:"
+          printf '  %s\n' "${files[@]}"
+          gh release upload "$TAG" "${files[@]}" --clobber
+
   build:
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     strategy:
