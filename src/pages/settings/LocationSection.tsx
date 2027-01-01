@@ -16,6 +16,8 @@ export default function LocationSection() {
 
   function update(patch: Partial<LocationConfig>) {
     setDraft((d) => ({ ...d, ...patch }));
+    setError("");
+    setResults([]);
   }
 
   function save() {
@@ -24,14 +26,19 @@ export default function LocationSection() {
   }
 
   async function runTest() {
+    const q = testQ.trim();
+    if (!q) {
+      setError("请输入测试关键词，如 北京 / 上海浦东。");
+      return;
+    }
     setTesting(true);
     setError("");
+    setResults([]);
     try {
-      const r = await searchLocation(testQ);
+      const r = await searchLocation(q, { strict: true });
       setResults(r);
-      if (!r.length) setError("无结果。可检查 Key 是否正确 / 网络是否可达。");
     } catch (e) {
-      setError(`调用失败：${(e as Error).message}`);
+      setError((e as Error).message);
     } finally {
       setTesting(false);
     }
@@ -95,11 +102,16 @@ export default function LocationSection() {
         </button>
       </div>
 
-      {error && <p className="mt-3 text-xs text-cinnabar-400">{error}</p>}
+      {error && (
+        <p className="mt-3 flex items-start gap-1.5 rounded-lg border border-cinnabar-500/40 bg-cinnabar-500/10 px-3 py-2 text-xs leading-relaxed text-cinnabar-400">
+          <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cinnabar-500" />
+          <span>测试未通过：{error}</span>
+        </p>
+      )}
 
       {results.length > 0 && (
         <div className="mt-3 rounded-lg border border-gold-500/15 bg-ink-900/40 p-3">
-          <div className="console-label mb-2">命中 {results.length} 条</div>
+          <div className="console-label mb-2 text-jade-400">测试通过 · 命中 {results.length} 条</div>
           <ul className="space-y-1.5">
             {results.slice(0, 6).map((r, i) => (
               <li key={i} className="flex items-center justify-between rounded border border-ink-600 bg-ink-800/60 px-3 py-1.5 text-xs">

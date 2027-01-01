@@ -5,7 +5,8 @@
  *   - 高德地图 (Amap)：restapi.amap.com/v3/place/text
  *   - 百度地图 (Baidu)：api.map.baidu.com/place/v2/search
  *
- * 无 API Key / 网络失败 → 自动降级到内置 CITY_DB（覆盖 ~150 个常用市/区）。
+ * 无 API Key / 网络失败 → 自动降级到内置 CITY_DB（覆盖 ~150 个常用市/区）；
+ * strict 模式（设置页「测试搜索」等诊断场景）不做静默降级，把失败原因如实抛出。
  *
  * API Key 通过 storage.ts 持久化（key 为 "mingxuan.location.key"，兼容迁移旧 "mingxuan.location"），用户自行申请。
  * 高德申请：https://lbs.amap.com/dev/key/app  (Web 端 / JS API Key)
@@ -363,10 +364,45 @@ function searchLocalDb(q: string): LocationResult[] {
   return out.slice(0, 10);
 }
 
+export interface SearchLocationOptions {
+  /**
+   * 严格诊断模式：不做任何静默降级，失败原因如实抛出。
+   * 供设置页「测试搜索」等场景使用；普通检索保持自动降级到内置城市库。
+   */
+  strict?: boolean;
+}
+
+const PROVIDER_LABEL: Record<Exclude<LocationProvider, "local">, string> = {
+  amap: "高德",
+  baidu: "百度",
+};
+
+function describeError(e: unknown, label: string): string {
+  const raw = e instanceof Error ? e.message : String(e);
+  const t = raw.trim();
+  if (!t) return `${label}服务调用失败`;
+  // Rust 端已带「高德/百度」前缀或明确文案时原样透传
+  if (/API Key|超时|失败|错误|无效|无权限|未配置/.test(t)) return t;
+  return `${label}服务调用失败：${t}`;
+}
+
 /** 主入口：按配置 provider 调用 Rust 后端，无 Key 时降级到本地库 */
-export async function searchLocation(q: string): Promise<LocationResult[]> {
+export async function searchLocation(
+  q: string,
+  opts?: SearchLocationOptions,
+): Promise<LocationResult[]> {
   if (!q.trim()) return [];
+  const strict = opts?.strict === true;
   const cfg = loadLocationConfig();
+
+  if (strict && cfg.provider !== "local" && !cfg.apiKey.trim()) {
+    throw new Error(
+      `${PROVIDER_LABEL[cfg.provider]} API Key 未配置，请在上方填入后保存再测试。`,
+    );
+  }
+
+  const failures: string[] = [];
+
   // 1) 优先走 Tauri Rust 后端（绕过 CORS、可隐藏 API Key）
   try {
     const { invoke } = await import("@tauri-apps/api/core");
@@ -376,23 +412,42 @@ export async function searchLocation(q: string): Promise<LocationResult[]> {
       q,
     });
     if (r && r.length) return r.map((item) => ({ ...item, timezone: 8 }));
-  } catch {
-    /* 非 Tauri 环境或后端命令缺失 */
+    if (strict && cfg.provider !== "local") {
+      throw new Error(
+        `${PROVIDER_LABEL[cfg.provider]}服务连接正常，但关键词「${q.trim()}」没有返回结果。`,
+      );
+    }
+  } catch (e) {
+    if (strict) throw describeError(e, PROVIDER_LABEL[cfg.provider as Exclude<LocationProvider, "local">] ?? "地点");
+    failures.push(e instanceof Error ? e.message : String(e));
   }
+
   // 2) 浏览器直连（仅作为兜底）
   try {
     if (cfg.provider === "amap" && cfg.apiKey) {
       const r = await searchAmap(q, cfg.apiKey);
       if (r.length) return r;
+      if (strict) {
+        throw new Error(`高德服务连接正常，但关键词「${q.trim()}」没有返回结果。`);
+      }
     } else if (cfg.provider === "baidu" && cfg.apiKey) {
       const r = await searchBaidu(q, cfg.apiKey);
       if (r.length) return r;
+      if (strict) {
+        throw new Error(`百度服务连接正常，但关键词「${q.trim()}」没有返回结果。`);
+      }
     }
-  } catch {
-    /* 失败 → 降级 */
+  } catch (e) {
+    if (strict) throw describeError(e, PROVIDER_LABEL[cfg.provider as Exclude<LocationProvider, "local">] ?? "地点");
+    failures.push(e instanceof Error ? e.message : String(e));
   }
-  // 3) 内置库兜底
-  return searchLocalDb(q);
+
+  // 3) 内置库兜底（普通检索模式）
+  const fallback = searchLocalDb(q);
+  if (!fallback.length && failures.length) {
+    throw new Error(failures[0]);
+  }
+  return fallback;
 }
 
 /** 反向地理编码（经纬度 → 地名） */
