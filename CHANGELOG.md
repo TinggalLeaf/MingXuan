@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/TinggalLeaf/MingXuan/compare/v1.4.0...v1.4.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **settings:** 地点服务测试改为严格诊断模式，失败原因如实呈现 ([7912764](https://github.com/TinggalLeaf/MingXuan/commit/7912764063dca03115d1a9d55f527485f94e7ca5))
+
 ## [1.4.0](https://github.com/TinggalLeaf/MingXuan/compare/v1.3.1...v1.4.0) (2027-01-01)
 
 
