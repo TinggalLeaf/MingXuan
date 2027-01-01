@@ -1,22 +1,22 @@
 /**
  * 明玄 · 起名
  *
- * 基于 PiPiName 算法（单姓双字名 + 三才五格 + 古诗文 + 常见姓名库）。
- * 全部数据本地（unihan-strokes.json + chinese_names.dat + 内嵌古诗文短语库）。
+ * 精选雅名（源自开源项目 yzh-7/naming-app）+ 三才五格：
+ * 七部典籍与真实人名候选自带原句、今译、字义、读音声调与音律避坑。
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, RefreshCw, AlertCircle, Download, ChevronRight } from "lucide-react";
 import { triggerCultureFx } from "@/lib/culture-fx";
 import { ClassicalPageHeader, SealStamp } from "@/components/classical/Ornament";
-import { isTauri } from "@/lib/env";
 import {
   checkNamingDb,
   generateNames,
+  getNamingStats,
   lookupName,
-  calcWuge,
   SOURCE_LABELS,
   type NameCandidate,
+  type NamingStats,
   type SourceId,
   type WugeResult,
 } from "@/lib/naming";
@@ -24,15 +24,15 @@ import { openPrintWindow } from "@/lib/pdf";
 import Select from "@/components/classical/Select";
 
 const SOURCE_OPTIONS: Array<{ id: SourceId | "all"; label: string; desc: string }> = [
-  { id: "all", label: "全部", desc: "古诗文 + 常见姓名" },
+  { id: "all", label: "全部", desc: "七部典籍雅名 + 真实人名" },
   { id: "shijing", label: "诗经", desc: "思无邪" },
   { id: "chuci", label: "楚辞", desc: "香草美人" },
   { id: "lunyu", label: "论语", desc: "中正平和" },
-  { id: "zhouyi", label: "周易", desc: "天行健" },
   { id: "tangshi", label: "唐诗", desc: "雍容气象" },
-  { id: "songshi", label: "宋诗", desc: "理趣深远" },
   { id: "songci", label: "宋词", desc: "婉约清扬" },
-  { id: "common", label: "常见姓名", desc: "参考传统姓名与现代常见名讳" },
+  { id: "yuefu", label: "乐府", desc: "汉魏清音" },
+  { id: "daofa", label: "道法", desc: "道德经 · 周易 · 清静经" },
+  { id: "real", label: "真实人名", desc: "真实姓名语料 · 非典籍出处" },
 ];
 
 const GRID_COLOR: Record<string, string> = {
@@ -57,6 +57,7 @@ export default function Naming() {
   const [source, setSource] = useState<SourceId | "all">("all");
   const [gender, setGender] = useState<"" | "男" | "女">("");
   const [allowGeneral, setAllowGeneral] = useState(false);
+  const [wordOnly, setWordOnly] = useState(true);
   const [dislike, setDislike] = useState("");
   const [minStroke, setMinStroke] = useState(3);
   const [maxStroke, setMaxStroke] = useState(30);
@@ -68,27 +69,23 @@ export default function Naming() {
   const [selected, setSelected] = useState<WugeResult | null>(null);
   const [detailInput, setDetailInput] = useState("");
   const [dbInfo, setDbInfo] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [stats, setStats] = useState<NamingStats | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const generatingRef = useRef(false);
   const detailBusyRef = useRef(false);
 
-  // 轻量检测词库状态；后台复制分片或建索引期间自动延迟复测，绝不阻塞 UI
   useEffect(() => {
     let cancelled = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    async function poll(attempt: number) {
-      const st = await checkNamingDb();
-      if (cancelled) return;
-      setDbInfo({ ok: st.available, msg: st.message });
-      if (isTauri && (!st.available || !st.indexesReady) && attempt < 6) {
-        const delays = [1500, 3000, 6000, 10000, 15000, 20000];
-        timers.push(setTimeout(() => void poll(attempt + 1), delays[Math.min(attempt, delays.length - 1)]));
-      }
-    }
-    void poll(0);
+    void checkNamingDb().then((st) => {
+      if (!cancelled) setDbInfo({ ok: st.available, msg: st.message });
+    });
+    void getNamingStats()
+      .then((s) => {
+        if (!cancelled) setStats(s);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
-      timers.forEach(clearTimeout);
     };
   }, []);
 
@@ -107,10 +104,6 @@ export default function Naming() {
       return;
     }
     if (generatingRef.current) return;
-    if (!isTauri) {
-      setError("诗词起名全库检索需在桌面版中使用；右侧「三才五格详解」可在当前环境直接测算。");
-      return;
-    }
     generatingRef.current = true;
     setError("");
     setGenerating(true);
@@ -122,6 +115,7 @@ export default function Naming() {
         source,
         gender,
         allowGeneral,
+        wordOnly,
         dislikeChars: dislikeChars,
         minStroke,
         maxStroke,
@@ -135,7 +129,7 @@ export default function Naming() {
         });
       }
       if (!list.length) {
-        setError("没有匹配的候选名。试着放宽笔画范围或允许中吉。");
+        setError("没有匹配的候选名。试着放宽笔画范围、允许中吉，或取消「只看成词」。");
       }
     } catch (e) {
       setError(`生成失败：${e instanceof Error ? e.message : "请稍后重试"}`);
@@ -151,22 +145,7 @@ export default function Naming() {
     setDetailLoading(true);
     setError("");
     try {
-      let r: WugeResult;
-      try {
-        r = await lookupName(name);
-      } catch {
-        // 后端不可用时，前端用 calcWuge 兜底（仅三才五格，无出处）
-        const w = calcWuge(name);
-        r = {
-          name: w.name,
-          strokes: w.strokes,
-          tian: w.tian, ren: w.ren, di: w.di, zong: w.zong, wai: w.wai,
-          sancai: w.sancai,
-          sancaiKind: w.sancaiKind,
-          validGender: null,
-          resources: [],
-        };
-      }
+      const r = await lookupName(name);
       setSelected(r);
       triggerCultureFx("brush", {
         text: r.name,
@@ -191,10 +170,10 @@ export default function Naming() {
   function exportPdf() {
     if (!results.length) return;
     const sections = [
-      { heading: "查询条件", body: `<p>姓氏：${surname}</p><p>来源：${SOURCE_LABELS[source]}</p><p>性别：${gender || "不限"}</p><p>笔画范围：${minStroke}–${maxStroke}</p><p>允许中吉：${allowGeneral ? "是" : "否"}</p><p>忌用字：${dislike || "无"}</p>` },
+      { heading: "查询条件", body: `<p>姓氏：${surname}</p><p>来源：${SOURCE_LABELS[source]}</p><p>性别：${gender || "不限"}</p><p>笔画范围：${minStroke}–${maxStroke}</p><p>允许中吉：${allowGeneral ? "是" : "否"}</p><p>只看成词：${wordOnly ? "是" : "否"}</p><p>忌用字：${dislike || "无"}</p>` },
       ...results.map((r, i) => ({
-        heading: `${i + 1}. ${r.fullName}（${r.stroke1}+${r.stroke2} 画）`,
-        body: `<p>来源：<b>${r.sourceLabel}</b>${r.title ? ` · ${r.title}` : ""}${r.author ? ` · ${r.author}` : ""}</p>${r.sentence ? `<blockquote>${r.sentence}</blockquote>` : ""}<p>性别倾向：${r.gender || "—"}</p>`,
+        heading: `${i + 1}. ${r.fullName}（${r.pinyin} · ${r.stroke1}+${r.stroke2} 画）`,
+        body: `<p>来源：<b>${r.sourceLabel}</b>${r.title ? ` · ${r.title}` : ""}${r.author ? ` · ${r.author}` : ""}</p>${r.seg ? `<blockquote>${r.seg}</blockquote>` : r.sentence ? `<blockquote>${r.sentence}</blockquote>` : ""}${r.sentence && r.seg && r.sentence !== r.seg ? `<p>原句：${r.sentence}</p>` : ""}${r.translation ? `<p>今译：${r.translation}</p>` : ""}<p>性别倾向：${r.gender || "—"} · 评分：${r.score}</p>`,
       })),
     ];
     openPrintWindow(
@@ -209,8 +188,8 @@ export default function Naming() {
         title="诗书起名"
         kicker="女诗经 · 男楚辞 · 文论语 · 武周易"
         sealText="名"
-        subtitle="单姓双字名 · 三才五格大吉筛选 · 取自诗经楚辞与唐诗宋词，兼参音律字形。"
-        tags={["三才五格", "诗书出处", "姓氏笔画"]}
+        subtitle="单姓双字名 · 三才五格筛选 · 精选典籍雅名，每名附原句今译、逐字字义与音律避坑。"
+        tags={["精选雅名", "三才五格", "出处今译", "音律字形"]}
       />
       {dbInfo && (
         <p className={`-mt-3 mb-6 text-center font-song text-xs ${dbInfo.ok ? "text-jade-400" : "text-cinnabar-400"}`}>
@@ -249,8 +228,8 @@ export default function Naming() {
                 <span className="font-song text-xs tracking-wider mb-1 block">性别倾向</span>
                 <Select className="input-xuan w-full" value={gender} onChange={(e) => setGender(e.target.value as "" | "男" | "女")}>
                   <option value="">不限</option>
-                  <option value="男">男</option>
-                  <option value="女">女</option>
+                  <option value="男">偏男</option>
+                  <option value="女">偏女</option>
                 </Select>
               </label>
               <label className="block">
@@ -319,15 +298,26 @@ export default function Naming() {
               </label>
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-paper-300">
-              <input
-                type="checkbox"
-                checked={allowGeneral}
-                onChange={(e) => setAllowGeneral(e.target.checked)}
-                className="accent-gold-500"
-              />
-              允许中吉（除"大吉"外，再加"中吉"组合；不勾选则仅大吉）
-            </label>
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-sm text-paper-300">
+                <input
+                  type="checkbox"
+                  checked={wordOnly}
+                  onChange={(e) => setWordOnly(e.target.checked)}
+                  className="accent-gold-500"
+                />
+                只看成词雅名（排除从诗句中跨字拼出的组合；真实人名不受影响）
+              </label>
+              <label className="flex items-center gap-2 text-sm text-paper-300">
+                <input
+                  type="checkbox"
+                  checked={allowGeneral}
+                  onChange={(e) => setAllowGeneral(e.target.checked)}
+                  className="accent-gold-500"
+                />
+                允许中吉（除"大吉"外，再加"中吉"组合；不勾选则仅大吉）
+              </label>
+            </div>
 
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={doGenerate} disabled={generating} className="btn-gold rounded-sm !px-4 !py-2 text-sm">
@@ -359,24 +349,51 @@ export default function Naming() {
               </h3>
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {results.map((r, i) => (
-                  <li key={i}>
+                  <li key={r.id || i}>
                     <button
                       type="button"
                       disabled={detailLoading}
                       onClick={() => void queryDetail(r.fullName)}
                       className="group flex w-full items-start gap-3 rounded-lg border border-gold-500/15 bg-ink-900/40 p-3 text-left transition-all hover:border-gold-500/50 hover:bg-ink-800/60"
                     >
-                      <div className="font-kai text-2xl font-bold tracking-wider text-gold-200">{r.fullName}</div>
+                      <div className="shrink-0">
+                        <div className="font-kai text-2xl font-bold tracking-wider text-gold-200">{r.fullName}</div>
+                        <div className="mt-0.5 text-[10px] tracking-wide text-paper-500">{r.pinyin}</div>
+                      </div>
                       <div className="min-w-0 flex-1 text-xs">
-                        <div className="flex items-center gap-2 text-paper-300">
-                          <span className="rounded bg-gold-500/15 px-1.5 py-0.5 text-gold-300">
+                        <div className="flex flex-wrap items-center gap-1.5 text-paper-300">
+                          <span className={`rounded px-1.5 py-0.5 ${r.source === "real" ? "bg-ink-700/70 text-paper-300" : "bg-gold-500/15 text-gold-300"}`}>
                             {r.sourceLabel}
                           </span>
                           <span className="text-paper-400">
                             {r.stroke1}+{r.stroke2}
                           </span>
+                          <span className="text-paper-500">{r.gender}</span>
+                          {r.famous && (
+                            <span className="rounded border border-jade-400/30 px-1 py-0.5 text-[10px] text-jade-300">名句</span>
+                          )}
+                          {r.redup && (
+                            <span className="rounded border border-gold-500/30 px-1 py-0.5 text-[10px] text-gold-300">叠字</span>
+                          )}
+                          {r.flags.slice(0, 2).map((f, fi) => (
+                            <span key={fi} className="rounded border border-cinnabar-500/30 px-1 py-0.5 text-[10px] text-cinnabar-300">
+                              {f}
+                            </span>
+                          ))}
                         </div>
-                        <div className="mt-0.5 truncate text-paper-400">{r.title}</div>
+                        {r.title ? (
+                          <div className="mt-1 truncate font-song text-paper-300">
+                            {r.title}
+                            {r.author ? ` · ${r.author}` : ""}
+                          </div>
+                        ) : (
+                          <div className="mt-1 text-paper-500">真实姓名语料 · 非典籍出处</div>
+                        )}
+                        {r.seg && (
+                          <div className="mt-0.5 truncate font-kai text-[11px] text-paper-400" title={r.translation || r.sentence}>
+                            {r.seg}
+                          </div>
+                        )}
                       </div>
                       <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-paper-500 group-hover:text-gold-300" />
                     </button>
@@ -412,9 +429,13 @@ export default function Naming() {
               <div className="anim-fade-up space-y-3">
                 <div className="text-center">
                   <div className="flex items-center justify-center gap-3"><span className="font-kai text-4xl font-bold tracking-[0.2em] text-gold-200">{selected.name}</span><SealStamp className="-rotate-6" size="sm">名</SealStamp></div>
+                  {selected.pinyin && (
+                    <div className="mt-1 text-[11px] tracking-wide text-paper-400">{selected.pinyin}</div>
+                  )}
                   <div className="mt-1 text-[11px] text-paper-400">
                     {selected.strokes[0]} + {selected.strokes[1]} + {selected.strokes[2]} ={" "}
                     {selected.strokes[0] + selected.strokes[1] + selected.strokes[2]} 画
+                    {selected.validGender ? ` · ${selected.validGender}` : ""}
                   </div>
                 </div>
 
@@ -444,9 +465,33 @@ export default function Naming() {
                   </div>
                 </div>
 
+                {selected.gloss && selected.gloss.length > 0 && (
+                  <div>
+                    <div className="font-song text-xs tracking-wider mb-1.5">逐字字义</div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {selected.gloss.map((g, i) => (
+                        <div key={i} className="rounded border border-gold-500/15 bg-ink-900/30 p-2 text-center">
+                          <div className="font-kai text-lg text-gold-200">{g.ch}</div>
+                          <div className="mt-0.5 text-[10px] leading-snug text-paper-400">{g.meaning || "—"}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {selected.resources.length > 0 && (
                   <div>
-                    <div className="font-song text-xs tracking-wider mb-1.5">名源典故</div>
+                    <div className="flex items-center justify-between font-song text-xs tracking-wider mb-1.5">
+                      <span>名源典故</span>
+                      {selected.altCount && selected.altCount > 0 ? (
+                        <span className="text-[10px] font-normal text-paper-500">
+                          {selected.altCount + 1} 处出处
+                          {selected.resources.length < selected.altCount + 1
+                            ? ` · 展示前 ${selected.resources.length} 处`
+                            : ""}
+                        </span>
+                      ) : null}
+                    </div>
                     <ul className="space-y-1.5">
                       {selected.resources.map((r, i) => {
                         const sid = r.source_type as SourceId;
@@ -459,8 +504,21 @@ export default function Naming() {
                             {r.author && <div className="mt-0.5 text-paper-400">{r.author}</div>}
                             {r.sentence && (
                               <blockquote className="mt-1.5 border-l-2 border-cinnabar-500/70 bg-cinnabar-500/[0.03] py-1 pl-2.5 font-kai text-paper-100">
-                                {r.sentence}
+                                {r.segment || r.sentence}
                               </blockquote>
+                            )}
+                            {r.sentence && r.segment && r.sentence !== r.segment && (
+                              <details className="mt-1 text-[10px] text-paper-500">
+                                <summary className="cursor-pointer select-none hover:text-paper-300">
+                                  查看完整原句（{r.sentence.length} 字）
+                                </summary>
+                                <p className="mt-1 max-h-32 overflow-y-auto rounded bg-ink-900/40 p-1.5 font-kai leading-relaxed text-paper-400">
+                                  {r.sentence}
+                                </p>
+                              </details>
+                            )}
+                            {r.translation && (
+                              <p className="mt-1 text-[11px] leading-relaxed text-paper-400">今译：{r.translation}</p>
                             )}
                           </li>
                         );
@@ -468,6 +526,12 @@ export default function Naming() {
                     </ul>
                   </div>
                 )}
+
+                {selected.resources.length === 0 && selected.realCount ? (
+                  <div className="rounded-sm border border-gold-500/15 bg-ink-900/30 p-3 text-xs text-paper-400">
+                    真实姓名语料中出现约 {selected.realCount} 次，无典籍出处。
+                  </div>
+                ) : null}
               </div>
             ) : (
               <p className="text-center text-xs text-paper-500">
@@ -479,32 +543,37 @@ export default function Naming() {
           {/* 词库统计 */}
           <div className="card-xuan mt-4 rounded-sm p-5 outline outline-1 outline-offset-[-5px] outline-gold-500/15">
             <h3 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
-              <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">·</span>典籍词库辑录
+              <span className="mr-1 font-kai text-xs font-normal text-cinnabar-400">·</span>雅名词库辑录
             </h3>
             <div className="space-y-1 text-xs text-paper-300">
               <div className="flex items-center justify-between">
-                <span>诗经/楚辞/论语/周易</span>
-                <span className="text-paper-500">~6,000 句</span>
+                <span>诗经 / 楚辞 / 论语 / 道法 / 乐府</span>
+                <span className="text-paper-500">
+                  {stats ? `${(stats.bySource.shijing ?? 0) + (stats.bySource.chuci ?? 0) + (stats.bySource.lunyu ?? 0) + (stats.bySource.daofa ?? 0) + (stats.bySource.yuefu ?? 0)} 条` : "—"}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span>唐诗</span>
-                <span className="text-paper-500">~138,000 句</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>宋诗</span>
-                <span className="text-paper-500">~266,000 句</span>
+                <span className="text-paper-500">{stats ? `${stats.bySource.tangshi ?? 0} 条` : "—"}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span>宋词</span>
-                <span className="text-paper-500">~73,000 句</span>
+                <span className="text-paper-500">{stats ? `${stats.bySource.songci ?? 0} 条` : "—"}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>常见姓名库</span>
-                <span className="text-paper-500">~291,000 真实姓名</span>
+                <span>典籍雅名（含成词层）</span>
+                <span className="text-paper-500">
+                  {stats ? `${stats.poeticCount} 条 · 成词 ${stats.wordLayerCount}` : "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>真实人名语料</span>
+                <span className="text-paper-500">{stats ? `${stats.realCount} 条` : "—"}</span>
               </div>
             </div>
-            <p className="mt-2 text-[10px] text-paper-500">
-              语料辑自古籍诗词整理本与公开姓名语料
+            <p className="mt-2 text-[10px] leading-relaxed text-paper-500">
+              雅名取词、今译、字义与音律数据整理自开源项目{" "}
+              <span className="text-paper-400">yzh-7/naming-app</span>（MIT）；每条候选均附可核对的原句与出处。
             </p>
           </div>
         </aside>

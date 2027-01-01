@@ -3,11 +3,10 @@
 //! 职责：
 //! 1. 通用 OpenAI 兼容转发（模型列表、流式对话、连接测试），见 ai.rs。
 //! 2. 统一 KV 原子文件存储与旧命盘存档兼容读写，见 kv.rs。
-//! 3. 地点搜索、黄历抓取与打印文件导出；起名查询见 naming.rs（后台建索引 + 异步线程查询）。
+//! 3. 地点搜索、黄历抓取与打印文件导出；起名雅名库随前端按需加载。
 
 mod ai;
 mod kv;
-mod naming;
 
 const APP_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -909,10 +908,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|app| {
-            naming::setup(app.handle());
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             ai::ai_models,
             ai::ai_chat_stream,
@@ -927,9 +922,6 @@ pub fn run() {
             location_lookup,
             location_regeo,
             huangli_lookup,
-            naming::name_search,
-            naming::name_lookup,
-            naming::name_db_status,
             save_print_html,
         ])
         .run(tauri::generate_context!())

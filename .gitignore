@@ -34,4 +34,3 @@ vite.config.d.ts
 
 # Claude / Playwright MCP transient
 .playwright-mcp/
-src-tauri/resources/naming-data/pipiname.sqlite3

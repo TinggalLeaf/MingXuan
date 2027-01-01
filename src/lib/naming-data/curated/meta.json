@@ -1,0 +1,25 @@
+{
+  "upstream": {
+    "repo": "yzh-7/naming-app",
+    "url": "https://github.com/yzh-7/naming-app",
+    "commit": "ecc765348dbd09f522d3ba2c821f3f5253699bad",
+    "version": "0.30.0",
+    "license": "MIT"
+  },
+  "poeticCount": 1461,
+  "realCount": 5159,
+  "bySource": {
+    "chuci": 301,
+    "yuefu": 24,
+    "songci": 709,
+    "shijing": 153,
+    "lunyu": 90,
+    "tangshi": 152,
+    "daofa": 32,
+    "real": 5159
+  },
+  "wordLayerCount": 463,
+  "famousCount": 91,
+  "upstreamCorpusSha": "fc0623f023d1",
+  "upstreamLineGlossCount": 2053
+}
