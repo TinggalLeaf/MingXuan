@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/TinggalLeaf/MingXuan/compare/v1.3.1...v1.4.0) (2027-01-01)
+
+
+### Features
+
+* **naming:** 接入 yzh-7/naming-app 精选雅名库与音律字义引擎 ([137a61b](https://github.com/TinggalLeaf/MingXuan/commit/137a61b46edcbfb3635bcd1ffbfcc0b7380fe8c8))
+
+
+### Bug Fixes
+
+* 修复扫描确认的高危与中低危缺陷（AI流式/K线/真太阳时/黄历/起名等） ([e84a7fb](https://github.com/TinggalLeaf/MingXuan/commit/e84a7fb86a1bde30928fb865fb9d4da273c4354d))
+
 ## [1.3.1](https://github.com/TinggalLeaf/MingXuan/compare/v1.3.0...v1.3.1) (2026-12-30)
 
 
