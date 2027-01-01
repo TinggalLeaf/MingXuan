@@ -27,7 +27,7 @@ export default function AiTemplateSection({ settings, update }: SectionProps) {
             <input
               type="radio"
               name="aiTemplate"
-              className="mt-1 accent-gold-500"
+              className="mt-1 xuan-radio"
               checked={settings.aiTemplate === t.id}
               onChange={() => update({ aiTemplate: t.id })}
             />
@@ -44,7 +44,7 @@ export default function AiTemplateSection({ settings, update }: SectionProps) {
           type="checkbox"
           checked={settings.markdownEnhanced}
           onChange={(e) => update({ markdownEnhanced: e.target.checked })}
-          className="accent-gold-500"
+          className="xuan-check"
         />
         启用 Markdown 富样式渲染（标题小圆点、引用朱线、表格金边）
       </label>

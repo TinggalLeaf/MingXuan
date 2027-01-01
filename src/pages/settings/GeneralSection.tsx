@@ -96,7 +96,7 @@ export default function GeneralSection({ settings, update }: SectionProps) {
           type="checkbox"
           checked={settings.reduceMotion}
           onChange={(e) => update({ reduceMotion: e.target.checked })}
-          className="accent-cinnabar-500"
+          className="xuan-check"
         />
         减弱动效（关闭全屏文化动画、粒子与大幅位移，仅保留简约提示）
       </label>

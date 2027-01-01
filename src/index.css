@@ -158,6 +158,51 @@ html[data-theme="light"] .input-xuan {
   color: #2b2519;
 }
 html[data-theme="light"] .input-xuan::placeholder { color: #97865e; }
+
+/* 浅色主题：自定义多选框 / 单选框（宣纸底 + 赭金框） */
+html[data-theme="light"] .xuan-check,
+html[data-theme="light"] .xuan-radio {
+  background: linear-gradient(145deg, #fffdf7, #efe6d1);
+  border-color: rgba(154, 116, 58, 0.55);
+  box-shadow:
+    inset 0 0 0 2px rgba(250, 245, 232, 0.92),
+    inset 0 0 0 3px rgba(154, 116, 58, 0.16);
+}
+html[data-theme="light"] .xuan-check:hover,
+html[data-theme="light"] .xuan-radio:hover {
+  border-color: var(--color-gold-600);
+  box-shadow:
+    inset 0 0 0 2px rgba(250, 245, 232, 0.92),
+    inset 0 0 0 3px rgba(154, 116, 58, 0.24),
+    0 0 0 2px rgba(154, 116, 58, 0.1);
+}
+html[data-theme="light"] .xuan-check:focus-visible,
+html[data-theme="light"] .xuan-radio:focus-visible {
+  outline: none;
+  border-color: var(--color-gold-600);
+  box-shadow:
+    inset 0 0 0 2px rgba(250, 245, 232, 0.92),
+    inset 0 0 0 3px rgba(154, 116, 58, 0.26),
+    0 0 0 3px rgba(184, 140, 70, 0.24);
+}
+html[data-theme="light"] .xuan-check:checked {
+  border-color: rgba(133, 97, 45, 0.85);
+  background:
+    radial-gradient(circle at 28% 22%, rgba(255, 224, 170, 0.32), transparent 52%),
+    linear-gradient(160deg, #c8402a 0%, #a8301f 100%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(143, 35, 21, 0.85),
+    inset 0 0 0 2.5px rgba(253, 243, 227, 0.72),
+    inset 0 0 0 3.5px rgba(184, 55, 34, 0.85),
+    0 2px 8px rgba(162, 47, 30, 0.28);
+}
+html[data-theme="light"] .xuan-radio:checked {
+  border-color: rgba(133, 97, 45, 0.85);
+  box-shadow:
+    inset 0 0 0 2px rgba(250, 245, 232, 0.92),
+    inset 0 0 0 3px rgba(184, 140, 70, 0.26),
+    0 0 0 2px rgba(200, 64, 42, 0.12);
+}
 html[data-theme="light"] .bg-ink-950\/30 { background-color: rgba(232, 220, 192, 0.72) !important; }
 html[data-theme="light"] .bg-ink-900\/30,
 html[data-theme="light"] .bg-ink-900\/40,
@@ -437,6 +482,111 @@ html[data-reduce-motion="true"] *::after {
 }
 .input-xuan::placeholder {
   color: var(--color-paper-500);
+}
+
+/* ===== 中华文化风格表单控件：朱砂小印多选 / 泥金圆环单选 ===== */
+.xuan-check,
+.xuan-radio {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  border: 1px solid rgba(201, 161, 86, 0.48);
+  background: linear-gradient(145deg, rgba(36, 30, 22, 0.92), rgba(15, 12, 9, 0.94));
+  box-shadow:
+    inset 0 0 0 2px rgba(15, 12, 9, 0.92),
+    inset 0 0 0 3px rgba(201, 161, 86, 0.12);
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, filter 0.18s ease;
+}
+.xuan-check {
+  border-radius: 2px;
+}
+.xuan-radio {
+  border-radius: 50%;
+}
+.xuan-check::after {
+  content: "";
+  width: 0.28rem;
+  height: 0.52rem;
+  margin-top: -0.12rem;
+  border-right: 1.8px solid #fdf3e3;
+  border-bottom: 1.8px solid #fdf3e3;
+  transform: rotate(45deg) scale(0);
+  opacity: 0;
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.12s ease;
+}
+.xuan-radio::after {
+  content: "";
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f07a58, #c8402a 60%, #9e2b1b);
+  box-shadow: inset 0 0 0 1px rgba(253, 243, 227, 0.6);
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.12s ease;
+}
+.xuan-check:hover,
+.xuan-radio:hover {
+  border-color: var(--color-gold-400);
+  box-shadow:
+    inset 0 0 0 2px rgba(15, 12, 9, 0.92),
+    inset 0 0 0 3px rgba(201, 161, 86, 0.2),
+    0 0 0 2px rgba(201, 161, 86, 0.08);
+}
+.xuan-check:focus-visible,
+.xuan-radio:focus-visible {
+  outline: none;
+  border-color: var(--color-gold-300);
+  box-shadow:
+    inset 0 0 0 2px rgba(15, 12, 9, 0.92),
+    inset 0 0 0 3px rgba(201, 161, 86, 0.25),
+    0 0 0 3px rgba(201, 161, 86, 0.22);
+}
+.xuan-check:checked {
+  border-color: rgba(236, 212, 156, 0.82);
+  background:
+    radial-gradient(circle at 28% 22%, rgba(255, 224, 170, 0.28), transparent 52%),
+    linear-gradient(160deg, #cf4631 0%, #b53623 58%, #962b1b 100%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(143, 35, 21, 0.85),
+    inset 0 0 0 2.5px rgba(253, 243, 227, 0.72),
+    inset 0 0 0 3.5px rgba(184, 55, 34, 0.85),
+    0 2px 8px rgba(162, 47, 30, 0.3);
+}
+.xuan-radio:checked {
+  border-color: rgba(236, 212, 156, 0.82);
+  box-shadow:
+    inset 0 0 0 2px rgba(15, 12, 9, 0.92),
+    inset 0 0 0 3px rgba(236, 212, 156, 0.25),
+    0 0 0 2px rgba(200, 64, 42, 0.12);
+}
+.xuan-check:checked::after {
+  transform: rotate(45deg) scale(1);
+  opacity: 1;
+}
+.xuan-radio:checked::after {
+  transform: scale(1);
+  opacity: 1;
+}
+.xuan-check:checked:hover {
+  border-color: var(--color-gold-300);
+  filter: brightness(1.06);
+}
+.xuan-radio:checked:hover {
+  border-color: var(--color-gold-300);
+}
+.xuan-check:disabled,
+.xuan-radio:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
 }
 
 /* 主按钮：朱砂印章红描金边（楷宋粗字宽字距） */

@@ -64,7 +64,7 @@ export default function DreamSection() {
           type="checkbox"
           checked={enabled}
           onChange={(e) => toggle(e.target.checked)}
-          className="accent-gold-500"
+          className="xuan-check"
         />
         启用 AI 解析（结合本地资料 + 大模型做综合解读）
       </label>

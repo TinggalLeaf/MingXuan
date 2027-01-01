@@ -155,7 +155,7 @@ export default function ParticipantFields({
               type="checkbox"
               checked={participant.isLeapMonth}
               onChange={(e) => onChange({ ...participant, isLeapMonth: e.target.checked })}
-              className="accent-gold-500"
+              className="xuan-check"
             />
             闰月
           </label>

@@ -304,7 +304,7 @@ export default function Naming() {
                   type="checkbox"
                   checked={wordOnly}
                   onChange={(e) => setWordOnly(e.target.checked)}
-                  className="accent-gold-500"
+                  className="xuan-check"
                 />
                 只看成词雅名（排除从诗句中跨字拼出的组合；真实人名不受影响）
               </label>
@@ -313,7 +313,7 @@ export default function Naming() {
                   type="checkbox"
                   checked={allowGeneral}
                   onChange={(e) => setAllowGeneral(e.target.checked)}
-                  className="accent-gold-500"
+                  className="xuan-check"
                 />
                 允许中吉（除"大吉"外，再加"中吉"组合；不勾选则仅大吉）
               </label>

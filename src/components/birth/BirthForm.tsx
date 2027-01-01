@@ -338,7 +338,7 @@ export default function BirthForm({
             type="checkbox"
             checked={isLeapMonth}
             onChange={(e) => setIsLeapMonth(e.target.checked)}
-            className="accent-gold-500"
+            className="xuan-check"
           />
           闰月
         </label>
@@ -408,7 +408,7 @@ export default function BirthForm({
                 setTimeMode("precise");
               }
             }}
-            className="accent-gold-500"
+            className="xuan-check"
           />
           使用真太阳时（需经度，用于精确排盘）
         </label>
