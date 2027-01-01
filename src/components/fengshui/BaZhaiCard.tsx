@@ -65,53 +65,10 @@ export default function BaZhaiCard({ bazhai }: { bazhai: BaZhaiResult | null }) 
         {bazhai.matchAdvice}
       </p>
 
-      <section>
-        <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
-          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>命卦大游年盘
-        </h4>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[420px] text-xs">
-            <thead>
-              <tr className="border-b border-gold-500/15 text-paper-400">
-                <th className="font-song text-xs tracking-wider px-2 py-1 text-left">方位</th>
-                <th className="font-song text-xs tracking-wider px-2 py-1 text-left">卦</th>
-                <th className="font-song text-xs tracking-wider px-2 py-1 text-left">星</th>
-                <th className="font-song text-xs tracking-wider px-2 py-1 text-left">吉凶</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bazhai.mingPalace.map((p: BaZhaiPalace, pIdx: number) => (
-                <tr
-                  key={p.gua + p.direction}
-                  className="anim-fade-up border-b border-ink-700/50"
-                  style={{ animationDelay: `${pIdx * 55}ms` }}
-                >
-                  <td className="px-2 py-1.5 text-paper-200">{palaceText(p)}</td>
-                  <td className="px-2 py-1.5 text-paper-300">{GUA_LABEL[p.gua] ?? p.gua}</td>
-                  <td className="px-2 py-1.5 text-paper-200">{p.label}</td>
-                  <td className="px-2 py-1.5">
-                    <span
-                      className={`anim-pop inline-block rounded px-2 py-0.5 text-[11px] ${
-                        p.luck === "吉"
-                          ? "bg-jade-500/20 text-jade-400"
-                          : "bg-cinnabar-500/20 text-cinnabar-400"
-                      }`}
-                      style={{ animationDelay: `${pIdx * 55 + 140}ms` }}
-                    >
-                      {p.luck}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {bazhai.housePalace && (
+      <div className={`grid gap-5 ${bazhai.housePalace ? "lg:grid-cols-2" : ""}`}>
         <section>
           <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
-            <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>宅卦大游年盘
+            <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其二</span>命卦大游年盘
           </h4>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[420px] text-xs">
@@ -124,9 +81,9 @@ export default function BaZhaiCard({ bazhai }: { bazhai: BaZhaiResult | null }) 
                 </tr>
               </thead>
               <tbody>
-                {bazhai.housePalace.map((p: BaZhaiPalace, pIdx: number) => (
+                {bazhai.mingPalace.map((p: BaZhaiPalace, pIdx: number) => (
                   <tr
-                    key={"h" + p.gua + p.direction}
+                    key={p.gua + p.direction}
                     className="anim-fade-up border-b border-ink-700/50"
                     style={{ animationDelay: `${pIdx * 55}ms` }}
                   >
@@ -151,7 +108,52 @@ export default function BaZhaiCard({ bazhai }: { bazhai: BaZhaiResult | null }) 
             </table>
           </div>
         </section>
-      )}
+
+        {bazhai.housePalace && (
+          <section>
+            <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
+              <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>宅卦大游年盘
+            </h4>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-xs">
+                <thead>
+                  <tr className="border-b border-gold-500/15 text-paper-400">
+                    <th className="font-song text-xs tracking-wider px-2 py-1 text-left">方位</th>
+                    <th className="font-song text-xs tracking-wider px-2 py-1 text-left">卦</th>
+                    <th className="font-song text-xs tracking-wider px-2 py-1 text-left">星</th>
+                    <th className="font-song text-xs tracking-wider px-2 py-1 text-left">吉凶</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bazhai.housePalace.map((p: BaZhaiPalace, pIdx: number) => (
+                    <tr
+                      key={"h" + p.gua + p.direction}
+                      className="anim-fade-up border-b border-ink-700/50"
+                      style={{ animationDelay: `${pIdx * 55}ms` }}
+                    >
+                      <td className="px-2 py-1.5 text-paper-200">{palaceText(p)}</td>
+                      <td className="px-2 py-1.5 text-paper-300">{GUA_LABEL[p.gua] ?? p.gua}</td>
+                      <td className="px-2 py-1.5 text-paper-200">{p.label}</td>
+                      <td className="px-2 py-1.5">
+                        <span
+                          className={`anim-pop inline-block rounded px-2 py-0.5 text-[11px] ${
+                            p.luck === "吉"
+                              ? "bg-jade-500/20 text-jade-400"
+                              : "bg-cinnabar-500/20 text-cinnabar-400"
+                          }`}
+                          style={{ animationDelay: `${pIdx * 55 + 140}ms` }}
+                        >
+                          {p.luck}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+      </div>
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-jade-400/30 bg-jade-500/5 p-3">

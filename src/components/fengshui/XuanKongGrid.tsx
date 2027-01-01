@@ -108,106 +108,110 @@ export default function XuanKongGrid({ xk }: { xk: XuanKongResult | null }) {
         </div>
       </dl>
 
-      <div className="mx-auto max-w-md">
-        <div className="relative grid grid-cols-3 gap-1.5 rounded-lg border border-gold-500/20 bg-ink-950/60 p-2">
-          {PALACE_GRID.flatMap((row, ri) =>
-            row.map((gongNum, ci) => {
-              const palace = palaceByNumber(xk.palaces, gongNum);
-              const isCenter = gongNum === 5;
-              const hasWangStar =
-                !!palace && (palace.shanStar === wangStar || palace.xiangStar === wangStar);
-              return (
-                <div
-                  key={`${ri}-${ci}-${gongNum}`}
-                  className={`anim-scale-in relative flex min-h-[90px] flex-col justify-between rounded-md border p-1.5 text-center ${
-                    isCenter
-                      ? "border-gold-500/30 bg-ink-800"
-                      : "border-ink-600 bg-ink-900"
-                  }`}
-                  style={{ animationDelay: `${FLY_ORDER_DELAY[gongNum] ?? 0}ms` }}
-                >
-                  {hasWangStar && (
-                    <div className="anim-glow pointer-events-none absolute inset-0 rounded-md" />
-                  )}
-                  <div className="flex items-center justify-between text-[10px] text-paper-400">
-                    <span className="font-song text-xs tracking-wider">{gongNum === 5 ? "中" : `${palace?.name ?? gongNum}`}</span>
-                    <span>{palace?.direction ?? ""}</span>
-                  </div>
-                  <div className="flex flex-col items-center justify-center gap-0.5">
-                    {isCenter ? (
-                      <span className="text-[10px] text-gold-500">○ 中宫 ○</span>
-                    ) : (
-                      palace && (
-                        <>
-                          <span className={`text-base font-bold ${wuxingClass(palace.shanStar)}`}>
-                            {starName(palace.shanStar)}
-                            <span className="ml-0.5 text-[10px] text-paper-500">
-                              {palace.shanStar}
-                            </span>
-                          </span>
-                          <span className={`text-base font-bold ${wuxingClass(palace.xiangStar)}`}>
-                            {starName(palace.xiangStar)}
-                            <span className="ml-0.5 text-[10px] text-paper-500">
-                              {palace.xiangStar}
-                            </span>
-                          </span>
-                        </>
-                      )
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        <div className="mx-auto w-full max-w-md lg:mx-0">
+          <div className="relative grid grid-cols-3 gap-1.5 rounded-lg border border-gold-500/20 bg-ink-950/60 p-2">
+            {PALACE_GRID.flatMap((row, ri) =>
+              row.map((gongNum, ci) => {
+                const palace = palaceByNumber(xk.palaces, gongNum);
+                const isCenter = gongNum === 5;
+                const hasWangStar =
+                  !!palace && (palace.shanStar === wangStar || palace.xiangStar === wangStar);
+                return (
+                  <div
+                    key={`${ri}-${ci}-${gongNum}`}
+                    className={`anim-scale-in relative flex min-h-[90px] flex-col justify-between rounded-md border p-1.5 text-center ${
+                      isCenter
+                        ? "border-gold-500/30 bg-ink-800"
+                        : "border-ink-600 bg-ink-900"
+                    }`}
+                    style={{ animationDelay: `${FLY_ORDER_DELAY[gongNum] ?? 0}ms` }}
+                  >
+                    {hasWangStar && (
+                      <div className="anim-glow pointer-events-none absolute inset-0 rounded-md" />
                     )}
+                    <div className="flex items-center justify-between text-[10px] text-paper-400">
+                      <span className="font-song text-xs tracking-wider">{gongNum === 5 ? "中" : `${palace?.name ?? gongNum}`}</span>
+                      <span>{palace?.direction ?? ""}</span>
+                    </div>
+                    <div className="flex flex-col items-center justify-center gap-0.5">
+                      {isCenter ? (
+                        <span className="text-[10px] text-gold-500">○ 中宫 ○</span>
+                      ) : (
+                        palace && (
+                          <>
+                            <span className={`text-base font-bold ${wuxingClass(palace.shanStar)}`}>
+                              {starName(palace.shanStar)}
+                              <span className="ml-0.5 text-[10px] text-paper-500">
+                                {palace.shanStar}
+                              </span>
+                            </span>
+                            <span className={`text-base font-bold ${wuxingClass(palace.xiangStar)}`}>
+                              {starName(palace.xiangStar)}
+                              <span className="ml-0.5 text-[10px] text-paper-500">
+                                {palace.xiangStar}
+                              </span>
+                            </span>
+                          </>
+                        )
+                      )}
+                    </div>
+                    <div className="flex items-center justify-center text-[10px] text-paper-400">
+                      <span className="font-song text-xs tracking-wider mr-1">运</span>
+                      <span className="font-song">{isCenter ? "—" : palace ? palace.yunStar : "—"}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-center text-[10px] text-paper-400">
-                    <span className="font-song text-xs tracking-wider mr-1">运</span>
-                    <span className="font-song">{isCenter ? "—" : palace ? palace.yunStar : "—"}</span>
-                  </div>
-                </div>
-              );
-            }),
-          )}
+                );
+              }),
+            )}
+          </div>
+          <p className="mt-2 text-center text-[11px] text-paper-500">
+            每宫上：山星　下：向星　右上：方位名　底部：运星
+          </p>
         </div>
-        <p className="mt-2 text-center text-[11px] text-paper-500">
-          每宫上：山星　下：向星　右上：方位名　底部：运星
-        </p>
+
+        <div className="space-y-5">
+          <section>
+            <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
+              <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>格局组合
+            </h4>
+            {combos.length === 0 ? (
+              <p className="text-xs text-paper-400">本局未触发特殊格局。</p>
+            ) : (
+              <ul className="space-y-1.5 text-xs">
+                {combos.map((c: XuanKongCombination, idx: number) => (
+                  <li
+                    key={`${c.name}-${idx}`}
+                    className={`anim-fade-up rounded-md border px-3 py-2 ${
+                      c.kind === "auspicious"
+                        ? "border-jade-400/25 bg-jade-500/5 text-jade-400"
+                        : "border-cinnabar-500/25 bg-cinnabar-500/5 text-cinnabar-400"
+                    }`}
+                    style={{ animationDelay: `${Math.min(idx * 80, 560)}ms` }}
+                  >
+                    <span className="font-bold">{c.name}</span>
+                    <span className="ml-2 text-paper-400">{c.note}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-lg border border-gold-500/15 bg-ink-900/60 p-3 text-xs leading-relaxed text-paper-300">
+            <h5 className="font-song text-xs tracking-wider mb-1 text-gold-300">当旺解读</h5>
+            <p>
+              本宅坐 <span className="font-bold text-paper-50">{xk.sitMountain}</span>，朝{" "}
+              <span className="font-bold text-paper-50">{xk.facingMountain}</span>，入
+              {xk.period.yuan} · {xk.period.yun}运，当旺之星为{" "}
+              <span className={`font-bold ${wuxingClass(wangStar)}`}>{starName(wangStar)}</span>
+              。格局「{xk.formation}」{wang ? "，山向皆旺，最为可贵" : "，需视各宫组合细辨"}。
+            </p>
+            <p className="mt-1 text-paper-400">
+              <span className="font-song">{auspiciousCount}</span> 处吉格 · <span className="font-song">{inauspiciousCount}</span> 处凶格 · 到山到向需配合元运使用，不可孤立判断。
+            </p>
+          </section>
+        </div>
       </div>
-
-      <section>
-        <h4 className="flex items-center gap-1.5 font-song font-bold text-gold-200 mb-2 text-sm">
-          <span className="mr-1.5 font-kai text-xs font-normal tracking-widest text-cinnabar-400">其三</span>格局组合
-        </h4>
-        {combos.length === 0 ? (
-          <p className="text-xs text-paper-400">本局未触发特殊格局。</p>
-        ) : (
-          <ul className="space-y-1.5 text-xs">
-            {combos.map((c: XuanKongCombination, idx: number) => (
-              <li
-                key={`${c.name}-${idx}`}
-                className={`anim-fade-up rounded-md border px-3 py-2 ${
-                  c.kind === "auspicious"
-                    ? "border-jade-400/25 bg-jade-500/5 text-jade-400"
-                    : "border-cinnabar-500/25 bg-cinnabar-500/5 text-cinnabar-400"
-                }`}
-                style={{ animationDelay: `${Math.min(idx * 80, 560)}ms` }}
-              >
-                <span className="font-bold">{c.name}</span>
-                <span className="ml-2 text-paper-400">{c.note}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="rounded-lg border border-gold-500/15 bg-ink-900/60 p-3 text-xs leading-relaxed text-paper-300">
-        <h5 className="font-song text-xs tracking-wider mb-1 text-gold-300">当旺解读</h5>
-        <p>
-          本宅坐 <span className="font-bold text-paper-50">{xk.sitMountain}</span>，朝{" "}
-          <span className="font-bold text-paper-50">{xk.facingMountain}</span>，入
-          {xk.period.yuan} · {xk.period.yun}运，当旺之星为{" "}
-          <span className={`font-bold ${wuxingClass(wangStar)}`}>{starName(wangStar)}</span>
-          。格局「{xk.formation}」{wang ? "，山向皆旺，最为可贵" : "，需视各宫组合细辨"}。
-        </p>
-        <p className="mt-1 text-paper-400">
-          <span className="font-song">{auspiciousCount}</span> 处吉格 · <span className="font-song">{inauspiciousCount}</span> 处凶格 · 到山到向需配合元运使用，不可孤立判断。
-        </p>
-      </section>
     </div>
   );
 }
